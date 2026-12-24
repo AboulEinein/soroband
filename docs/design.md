@@ -1,6 +1,6 @@
 # Soroband design
 
-A macOS menu bar app that meters network usage per network (Wi‑Fi, Ethernet, hotspot) and per app, and keeps every day of history.
+A macOS menu bar app that shows what each app uses, CPU, memory, disk and internet data, the data per network (Wi‑Fi, Ethernet, hotspot), and keeps every day of history.
 
 Screenshots of the app: [`screenshots/`](screenshots). The UI prototype's screens, which the design was settled on: [popover](mockups/popover.png), [history](mockups/history.png), [history with an app expanded](mockups/history-expanded.png), [settings](mockups/settings.png).
 
@@ -23,7 +23,7 @@ For CPU, memory and disk (2026-11-08; CPU and memory measured on one Mac over 10
 | iStat Menus 7 | Helpers combined with their app | 10 minutes to 28 days of totals | Rules | Not measured |
 | Mac Performance Monitor | Per app with helpers, timelines | A recorder with chosen retention | Growth that lasts, fast growth | Not measured |
 
-Hotspot Meter keeps a record per network, can start tracking on its own when a hotspot joins, and alerts per session and per network. It meters the interface, so it cannot say which app used the data. That gap is the point of Soroband.
+Hotspot Meter keeps a record per network, can start tracking on its own when a hotspot joins, and alerts per session and per network. It meters the interface, so it cannot say which app used the data. Soroband can.
 
 ## Decisions
 

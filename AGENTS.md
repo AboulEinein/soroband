@@ -1,6 +1,6 @@
 # Soroband
 
-macOS menu bar app that meters internet usage per app and per network, with a Rust core (`core/`) and a SwiftUI app (`app/`).
+macOS menu bar app that shows what each app uses (CPU, memory, disk space and internet data, per network) and keeps the history, with a Rust core (`core/`) and a SwiftUI app (`app/`).
 
 Start every session by reading [`docs/handover.md`](docs/handover.md): current state, direction and next action. It links the rest. The milestone ledger is in [`docs/plan.md`](docs/plan.md); how to test and prove work is in [`docs/verification.md`](docs/verification.md); how work is reviewed is in [`docs/review.md`](docs/review.md); the product and architecture are in [`docs/design.md`](docs/design.md).
 

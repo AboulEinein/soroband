@@ -1,6 +1,6 @@
 # Soroband
 
-The language of Soroband, a macOS menu bar app that meters internet usage per app and per network. Code, docs, PRs and reviews use these terms as written here.
+The language of Soroband, a macOS menu bar app that shows what each app uses (CPU, memory, disk space and internet data, per network) and keeps the history. Code, docs, PRs and reviews use these terms as written here.
 
 ## Counting
 

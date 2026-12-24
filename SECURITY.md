@@ -12,6 +12,8 @@ Report vulnerabilities privately through [GitHub Security Advisories](https://gi
 
 - Per-connection byte counters, process IDs and process names from the kernel's network statistics.
 - The current network's name (needs the Location permission on macOS) and the router's hardware address, to tell networks apart.
-- A local SQLite database in `~/Library/Application Support/Soroband`.
+- Each app's CPU, memory, disk and energy counters, and the Mac's memory and free disk space.
+- The names and sizes of files and folders on the start-up disk, for the list of what takes up the space, once you start measuring it. It never opens a file. Without Full Disk Access it leaves out the folders macOS protects.
+- Its own files in `~/Library/Application Support/Soroband`: a SQLite database, the settings, and the sizes of folders of 50 MB or more, which only your user can read.
 
-Soroband does not read packet contents. It makes no network requests of its own, except `soroband update`, which downloads the newest release from GitHub when you run it.
+Soroband does not read packet contents or file contents. It makes no network requests of its own, except `soroband update`, which downloads the newest release from GitHub when you run it.
