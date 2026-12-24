@@ -82,7 +82,8 @@ struct UIProcessTests {
             var cases = answers.map { "*\($0.key)*) echo '\($0.value)' ;;" }
             if let stateAnswer {
                 let answer = String(decoding: try JSONEncoder().encode(UIEvent.debugState(stateAnswer)), as: UTF8.self)
-                let wait = "while [ ! -e '\(released.path)' ]; do sleep 0.02; done"
+                // Ends also once the test is over and its directory gone, so no loop outlives it.
+                let wait = "while [ ! -e '\(released.path)' ] && [ -e '\(script.path)' ]; do sleep 0.02; done"
                 cases.append("*dumpState*) (\(wait); echo '\(answer)') & ;;")
             }
             return """
