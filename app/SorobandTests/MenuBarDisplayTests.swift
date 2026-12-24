@@ -20,13 +20,13 @@ struct MenuBarDisplayTests {
         _ readings: [MenuBarReading], scope: MenuBarScope = .network, status: EngineStatus? = nil
     ) -> [String] {
         MenuBarDisplay.make(
-            layout: MenuBarLayout(scope: scope, readings: readings), status: status ?? self.status, kind: .wifi
+            layout: MenuBarLayout(scope: scope, readings: readings), status: status ?? self.status
         ).readings.map(\.text)
     }
 
     @Test func defaultShowsTodaysTotalOnTheCurrentNetworkAsCrossedItsInterfaces() {
-        let display = MenuBarDisplay.make(layout: .default, status: status, kind: .wifi)
-        #expect(display.icon == .symbol("wifi"))
+        let display = MenuBarDisplay.make(layout: .default, status: status)
+        #expect(display.icon == .glyph)
         #expect(display.text == "1.1 GB")
         #expect(display.drawsTitle, "one reading is the item's title, as before readings could stack")
     }
@@ -43,7 +43,7 @@ struct MenuBarDisplayTests {
         #expect(texts([.speedDown, .speedUp]) == ["↓ 137 KB/s", "↑ 42 KB/s"])
         #expect(texts([.total, .speedDown, .speedUp]) == ["1.1 GB", "↓ 137 KB/s", "↑ 42 KB/s"])
         let labeled = MenuBarDisplay.make(
-            layout: MenuBarLayout(readings: [.download, .speedUp], style: .labeled), status: status, kind: .wifi)
+            layout: MenuBarLayout(readings: [.download, .speedUp], style: .labeled), status: status)
         #expect(labeled.readings.map(\.caption) == ["DOWN", "↑ LIVE"])
         #expect(labeled.readings.map(\.value) == ["893 MB", "42 KB/s"], "the caption says the direction")
         #expect(texts([]).isEmpty, "icon only")
@@ -53,7 +53,7 @@ struct MenuBarDisplayTests {
     /// drawn alone at full size.
     @Test func stackedPairsTheReadingsInOrder() {
         let display = { (readings: [MenuBarReading], style: MenuBarStyle) in
-            MenuBarDisplay.make(layout: MenuBarLayout(readings: readings, style: style), status: status, kind: .wifi)
+            MenuBarDisplay.make(layout: MenuBarLayout(readings: readings, style: style), status: status)
         }
         let three = display([.total, .speedDown, .speedUp], .stacked)
         #expect(three.columns.map { $0.map(\.text) } == [["1.1 GB", "↓ 137 KB/s"], ["↑ 42 KB/s"]])
@@ -193,28 +193,16 @@ struct MenuBarDisplayTests {
         #expect(MenuBarDisplay.redrawDelay(from: old, to: restarting, lastRedraw: t, now: t + 5) == 0)
     }
 
-    @Test func noIdentifiedNetworkShowsThePlainNetworkIcon() {
-        #expect(MenuBarDisplay.make(layout: .default, status: status, kind: nil).icon == .symbol("network"))
-    }
-
-    /// The Soroband icon is the user's choice of a fixed mark, so no network, known or not,
-    /// changes it, before the first poll either; the network icon stays the default.
-    @Test func theSorobandIconIsTheGlyphOnEveryNetwork() {
-        let soroband = MenuBarLayout(icon: .soroband)
-        for kind in [NetworkKind.wifi, .ethernet, .hotspot, nil] {
-            for status in [status, EngineStatus(state: .starting)] {
-                #expect(MenuBarDisplay.make(layout: soroband, status: status, kind: kind).icon == .glyph, "\(kind)")
-            }
+    @Test func theIconIsTheGlyphBeforeTheFirstPollToo() {
+        for status in [status, EngineStatus(state: .starting)] {
+            #expect(MenuBarDisplay.make(layout: .default, status: status).icon == .glyph)
         }
-        #expect(MenuBarLayout.default.icon == .network)
-        #expect(
-            MenuBarDisplay.make(layout: .default, status: status, kind: .hotspot).icon == .symbol("personalhotspot"))
     }
 
     @Test func aStoppedEngineSaysSoInsteadOfAFrozenCount() {
         let failed = EngineStatus(state: .failed, todayNetworkInterfaces: ByteCounts(rx: 5_000_000, tx: 0))
         let display = MenuBarDisplay.make(
-            layout: MenuBarLayout(readings: [.download, .upload]), status: failed, kind: .wifi)
+            layout: MenuBarLayout(readings: [.download, .upload]), status: failed)
         #expect(display.icon == .symbol("exclamationmark.triangle"))
         #expect(display.text == "Not counting")
         #expect(display.drawsTitle)
@@ -222,7 +210,7 @@ struct MenuBarDisplayTests {
         // The glyph would look as if all were well: the warning replaces it too.
         for readings in [[MenuBarReading.total], []] {
             let glyph = MenuBarDisplay.make(
-                layout: MenuBarLayout(readings: readings, icon: .soroband), status: failed, kind: .wifi)
+                layout: MenuBarLayout(readings: readings), status: failed)
             #expect(glyph.icon == .symbol("exclamationmark.triangle"), "\(readings)")
         }
     }
@@ -331,7 +319,7 @@ struct MenuBarDisplayTests {
 
     @Test func gaugesReadAsTheResourceSettingsSayBesideTheBytes() {
         let layout = MenuBarLayout(readings: [.total, .cpu, .memory, .disk], style: .labeled)
-        let display = MenuBarDisplay.make(layout: layout, status: status, kind: .wifi, gauges: gauges)
+        let display = MenuBarDisplay.make(layout: layout, status: status, gauges: gauges)
         #expect(display.readings.map(\.caption) == ["TODAY", "CPU", "MEM USED", "DISK FREE"])
         // Memory in whole gigabytes, which change seldom enough to redraw for (21.4 GiB).
         #expect(display.readings.map(\.value) == ["1.1 GB", "23%", "21 GB", "212 GB"])
@@ -340,17 +328,17 @@ struct MenuBarDisplayTests {
         #expect(display.readings[1].widestValue == "100%")
         #expect(display.readings[2].widestValue == nil, "memory changes rarely")
         #expect(
-            MenuBarDisplay.make(layout: MenuBarLayout(readings: [.memory]), status: status, kind: .wifi, gauges: gauges)
+            MenuBarDisplay.make(layout: MenuBarLayout(readings: [.memory]), status: status, gauges: gauges)
                 .drawsTitle, "memory alone is the item's title")
         #expect(
-            !MenuBarDisplay.make(layout: MenuBarLayout(readings: [.cpu]), status: status, kind: .wifi, gauges: gauges)
+            !MenuBarDisplay.make(layout: MenuBarLayout(readings: [.cpu]), status: status, gauges: gauges)
                 .drawsTitle, "the CPU is drawn, to keep its width")
         var settings = ResourceSettings()
         settings.memory = .free
         settings.memoryUnit = .percent
         settings.disk = .used
         let other = MenuBarDisplay.make(
-            layout: layout, status: status, kind: .wifi, gauges: gauges, resources: settings)
+            layout: layout, status: status, gauges: gauges, resources: settings)
         // 32 GiB less 23 GB is 33% free; 782 of 994 GB is 78% used, rounded down.
         #expect(other.readings.map(\.text) == ["1.1 GB", "CPU 23%", "Mem free 33%", "Disk used 782 GB"])
     }
@@ -361,11 +349,11 @@ struct MenuBarDisplayTests {
         var settings = ResourceSettings()
         settings.measures = [.cpu, .disk]
         #expect(
-            MenuBarDisplay.make(layout: layout, status: status, kind: .wifi, gauges: gauges, resources: settings)
+            MenuBarDisplay.make(layout: layout, status: status, gauges: gauges, resources: settings)
                 .readings.map(\.text) == ["CPU 23%", "1.1 GB"])
         settings.metered = false
         #expect(
-            MenuBarDisplay.make(layout: layout, status: status, kind: .wifi, gauges: gauges, resources: settings)
+            MenuBarDisplay.make(layout: layout, status: status, gauges: gauges, resources: settings)
                 .readings.map(\.text) == ["1.1 GB"], "the meter is off")
         // Before the meter's first poll, a gauge reads as unknown rather than zero.
         #expect(texts([.cpu]) == ["CPU –"])

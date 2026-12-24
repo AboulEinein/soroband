@@ -93,7 +93,7 @@ struct MenuBarRendererTests {
                             for readings in Self.readings {
                                 let display = MenuBarDisplay.make(
                                     layout: MenuBarLayout(scope: scope, readings: readings, style: style),
-                                    status: status, kind: .wifi, gauges: Self.gauges)
+                                    status: status, gauges: Self.gauges)
                                 guard !display.drawsTitle else { continue }
                                 compared += 1
                                 // Other tests wait on the main actor too.
@@ -114,7 +114,7 @@ struct MenuBarRendererTests {
         #expect(compared == (211 * 3 * 2 - 23 * 2) * 2 * 2 * 2)
     }
 
-    /// Each network's icon and the Soroband glyph, the icon alone (before the first poll too), and
+    /// The Soroband glyph and the warning sign, the icon alone (before the first poll too), and
     /// a 1x display; one renderer throughout, so an icon it kept for one must not stand in for
     /// another.
     @Test func drawsTheSamePixelsForEveryIconAndScale() throws {
@@ -122,24 +122,19 @@ struct MenuBarRendererTests {
         for appearance in Self.appearances {
             for debug in [false, true] {
                 for scale in [CGFloat(1), 2] {
-                    for (icon, kind) in [
-                        (MenuBarIcon.network, NetworkKind.wifi), (.soroband, .wifi), (.network, .ethernet),
-                        (.network, .hotspot), (.soroband, nil), (.network, nil),
-                    ] {
-                        for style in MenuBarStyle.allCases {
-                            for (readings, status) in [
-                                ([MenuBarReading.total, .speedDown], Self.statuses[0]), ([], Self.statuses[0]),
-                                ([.total], EngineStatus(state: .starting)),
-                            ] {
-                                let display = MenuBarDisplay.make(
-                                    layout: MenuBarLayout(readings: readings, style: style, icon: icon), status: status,
-                                    kind: kind)
-                                guard !display.drawsTitle else { continue }
-                                guard
-                                    try compare(
-                                        display, renderer: renderer, appearance: appearance, debug: debug, scale: scale)
-                                else { return }
-                            }
+                    for style in MenuBarStyle.allCases {
+                        for (readings, status) in [
+                            ([MenuBarReading.total, .speedDown], Self.statuses[0]), ([], Self.statuses[0]),
+                            ([.total], EngineStatus(state: .starting)),
+                            ([.total, .speedDown], EngineStatus(state: .failed)),
+                        ] {
+                            let display = MenuBarDisplay.make(
+                                layout: MenuBarLayout(readings: readings, style: style), status: status)
+                            guard !display.drawsTitle else { continue }
+                            guard
+                                try compare(
+                                    display, renderer: renderer, appearance: appearance, debug: debug, scale: scale)
+                            else { return }
                         }
                     }
                 }
@@ -170,7 +165,7 @@ struct MenuBarRendererTests {
         for style in MenuBarStyle.allCases {
             let display = MenuBarDisplay.make(
                 layout: MenuBarLayout(readings: [.total, .cpu, .memory, .disk], style: style),
-                status: Self.statuses[0], kind: .wifi, gauges: Self.gauges)
+                status: Self.statuses[0], gauges: Self.gauges)
             for image in [
                 { (scale: CGFloat) in renderer.image(display, debug: false, textColor: .labelColor, scale: scale) },
                 { (scale: CGFloat) in

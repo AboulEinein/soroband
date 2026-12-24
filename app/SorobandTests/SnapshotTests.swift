@@ -164,26 +164,24 @@ struct SnapshotTests {
 
     /// The Menu Bar page on its default layout, with the sample numbers before the first count.
     @Test func settingsMenuBar() throws {
-        let view = MenuBarSettings(usage: Usage(), now: Self.now, kind: .wifi, networkName: "Home-5G")
+        let view = MenuBarSettings(usage: Usage(), now: Self.now, networkName: "Home-5G")
             .background(Color(nsColor: .windowBackgroundColor))
         try Snapshot.verify(view, named: "settings-menu-bar", size: CGSize(width: 560, height: 900))
     }
 
-    /// The item in each style: one reading, a pair, three, four, and the icon alone; then the
-    /// Soroband glyph with one reading, a pair and alone.
+    /// The item in each style: one reading, a pair, three, four, and the icon alone.
     @Test func menuBarPreviews() throws {
         let readings: [[MenuBarReading]] = [
             [.total], [.download, .upload], [.total, .speedDown, .speedUp],
             [.download, .upload, .speedDown, .speedUp], [],
         ]
-        let layouts =
-            MenuBarStyle.allCases.flatMap { style in
-                readings.map { MenuBarLayout(readings: $0, style: style) }
-            } + [[.total], [.download, .upload], []].map { MenuBarLayout(readings: $0, icon: .soroband) }
+        let layouts = MenuBarStyle.allCases.flatMap { style in
+            readings.map { MenuBarLayout(readings: $0, style: style) }
+        }
         let previews = VStack(spacing: 4) {
             ForEach(layouts.indices, id: \.self) { index in
                 MenuBarPreview(
-                    display: MenuBarDisplay.make(layout: layouts[index], status: MenuBarPreview.sample, kind: .wifi),
+                    display: MenuBarDisplay.make(layout: layouts[index], status: MenuBarPreview.sample),
                     now: Self.now)
             }
         }

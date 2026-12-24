@@ -117,9 +117,7 @@ final class Usage {
             readings: Core.setting(MenuBarLayout.readingsKey).flatMap(MenuBarLayout.readings(from:))
                 ?? MenuBarLayout.default.readings,
             style: Core.setting(MenuBarLayout.styleKey).flatMap(MenuBarStyle.init(rawValue:))
-                ?? MenuBarLayout.default.style,
-            icon: Core.setting(MenuBarIcon.settingKey).flatMap(MenuBarIcon.init(rawValue:))
-                ?? MenuBarLayout.default.icon)
+                ?? MenuBarLayout.default.style)
         let resetHour = Core.setting("reset_hour").flatMap(Int.init) ?? 0
         if resetHour != self.resetHour { self.resetHour = resetHour }
         let resources = ResourceSettings(setting: Core.setting)
@@ -148,7 +146,6 @@ final class Usage {
             Core.setSetting(MenuBarScope.settingKey, to: layout.scope.rawValue)
             && Core.setSetting(MenuBarLayout.readingsKey, to: layout.readingsValue)
             && Core.setSetting(MenuBarLayout.styleKey, to: layout.style.rawValue)
-            && Core.setSetting(MenuBarIcon.settingKey, to: layout.icon.rawValue)
         if !saved { NSLog("Soroband: the menu bar layout was not saved") }
         reloadSettings()
     }
