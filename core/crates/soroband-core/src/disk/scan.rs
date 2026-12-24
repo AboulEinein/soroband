@@ -67,6 +67,27 @@ const CLOSED: &[&str] = &[
     "Library/Suggestions",
 ];
 
+/// The folders in a home folder's Library that a scan enters without Full Disk Access, less what
+/// macOS's own programs (`com.apple.…`) keep in them. macOS asks about others too, such as Photos,
+/// and each version may ask about more.
+const OPEN: &[&str] = &[
+    "Android",
+    "Application Support",
+    "Caches",
+    "Developer",
+    "Fonts",
+    "Google",
+    "Java",
+    "Logs",
+    "Microsoft",
+    "org.swift.swiftpm",
+    "pnpm",
+];
+
+/// Ends of the names of the folders Photos, Music and TV keep their libraries in, which macOS asks
+/// about wherever they are.
+const LIBRARIES: &[&str] = &[".photoslibrary", ".musiclibrary", ".tvlibrary"];
+
 /// Of [`ASKS`], the folders whose own folders are named for the apps that keep them, not by the
 /// user.
 const BY_APP: &[&str] = &[
@@ -315,7 +336,18 @@ fn is_at(fd: c_int, path: &str) -> bool {
 
 /// Whether macOS closes `path` to an app without Full Disk Access, or asks the user first.
 fn is_protected(path: &str) -> bool {
-    in_home(path).is_some_and(|inside| ASKS.contains(&inside) || CLOSED.contains(&inside))
+    if LIBRARIES.iter().any(|kind| path.ends_with(kind)) {
+        return true;
+    }
+    in_home(path).is_some_and(|inside| {
+        let Some(library) = inside.strip_prefix("Library/") else {
+            return ASKS.contains(&inside) || CLOSED.contains(&inside);
+        };
+        match library.split_once('/') {
+            None => !OPEN.contains(&library),
+            Some((_, name)) => name.starts_with("com.apple.") || CLOSED.contains(&inside),
+        }
+    })
 }
 
 /// Whether the name of the folder at `path` is one an app needs Full Disk Access or the user's

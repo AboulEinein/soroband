@@ -88,6 +88,13 @@ fn without_full_access_the_folders_macos_asks_about_are_left_alone() {
         "Library/Containers/app",
         "Library/Calendars",
         "code/Documents",
+        // What macOS asked about in a walk of a real disk, and what it may ask about next.
+        "Library/Photos/Libraries",
+        "Library/com.apple.iTunesCloud",
+        "Library/Caches/com.apple.Music",
+        "Library/New in the next macOS",
+        "code/Trip.photoslibrary",
+        "Library/Caches/pip",
     ] {
         fill(&root.join("Users/someone").join(folder).join("file"), 1);
     }
@@ -100,9 +107,23 @@ fn without_full_access_the_folders_macos_asks_about_are_left_alone() {
             .contains_key("Users/someone/Library/Containers")
     );
     assert!(!scan.folders.contains_key("Users/someone/Library/Calendars"));
-    assert!(scan.folders.contains_key("Users/someone/code/Documents"));
-    assert_eq!(mib(scan.folders[""]), 1);
-    assert_eq!(mib(walk_all(&root, 0)[""]), 4);
+    let read: Vec<_> = scan
+        .folders
+        .keys()
+        .filter_map(|p| p.strip_prefix("Users/someone/"))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            "Library",
+            "Library/Caches",
+            "Library/Caches/pip",
+            "code",
+            "code/Documents"
+        ]
+    );
+    assert_eq!(mib(scan.folders[""]), 2);
+    assert_eq!(mib(walk_all(&root, 0)[""]), 10);
 }
 
 #[test]
