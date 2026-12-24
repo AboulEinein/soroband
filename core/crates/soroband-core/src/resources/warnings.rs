@@ -9,6 +9,8 @@ use std::collections::HashMap;
 
 /// Seconds memory has to stay low before it is a warning.
 const MEMORY_SECONDS: i64 = 30;
+/// Two polls further apart than this are not one stretch: the Mac slept between them.
+const MEMORY_GAP: i64 = 60;
 /// `kern.memorystatus_vm_pressure_level` when memory is critical. The level below it is no
 /// warning: a Mac doing heavy work can sit there for half an hour with nothing wrong.
 const PRESSURE_CRITICAL: u8 = 4;
@@ -88,6 +90,8 @@ pub struct Warnings {
     /// Goes up with each change of `active`.
     revision: u64,
     memory_low_since: Option<i64>,
+    /// The last poll that found memory low.
+    memory_low_at: i64,
     /// The window being filled: its seconds, and each app's CPU time in it.
     window: f64,
     used: HashMap<App, u64>,
@@ -103,6 +107,7 @@ impl Default for Warnings {
             active: Vec::new(),
             revision: 0,
             memory_low_since: None,
+            memory_low_at: 0,
             window: 0.0,
             used: HashMap::new(),
             streaks: Vec::new(),
@@ -179,6 +184,10 @@ impl Warnings {
             self.memory_low_since = None;
             return;
         }
+        if !(0..=MEMORY_GAP).contains(&(now - self.memory_low_at)) {
+            self.memory_low_since = None;
+        }
+        self.memory_low_at = now;
         let since = *self.memory_low_since.get_or_insert(now);
         if now - since >= MEMORY_SECONDS {
             #[allow(clippy::cast_precision_loss)] // shown rounded
@@ -391,6 +400,20 @@ mod tests {
         assert_eq!(warnings.revision(), 0);
     }
 
+    /// One low poll before the lid closes and one after it opens, or a clock set anew, say nothing
+    /// about the time between them.
+    #[test]
+    fn memory_low_on_both_sides_of_a_sleep_or_a_clock_change_is_no_warning() {
+        for later in [100 + 8 * 3600, 100 - 3600] {
+            let mut warnings = Warnings::default();
+            warnings.memory(&gauges(4, 5), None, 100);
+            warnings.memory(&gauges(4, 5), None, later);
+            assert_eq!(warnings.active(), []);
+            warnings.memory(&gauges(4, 5), None, later + 30);
+            assert_eq!(warnings.active()[0].since, later);
+        }
+    }
+
     #[test]
     fn memory_low_for_half_a_minute_warns_and_names_the_app_using_the_most() {
         let docker = (app("Docker"), 9_000);
@@ -527,7 +550,7 @@ mod tests {
         assert_ne!(warnings.revision(), raised);
         assert_eq!(kinds(&warnings), [Kind::Disk]);
         warnings.memory(&gauges(4, 5), None, 700);
-        warnings.memory(&gauges(4, 5), None, 800);
+        warnings.memory(&gauges(4, 5), None, 730);
         warnings.cpu(&reading(900.0, &[(&xcode, 3.0)]), 1_600);
         assert_eq!(kinds(&warnings), [Kind::Disk]);
     }

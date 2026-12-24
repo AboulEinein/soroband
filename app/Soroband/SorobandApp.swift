@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         FinderIcon.shared.isActive = FinderIcon.isEnabled(
             isDebug: isDebug, environment: ProcessInfo.processInfo.environment)
+        Warnings.shared.start()
         Usage.shared.start()
         MenuBarController.shared.start()
         // A UI process gone with the popover open leaves nobody to turn the live polls off.

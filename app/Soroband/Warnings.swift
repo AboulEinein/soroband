@@ -65,6 +65,12 @@ final class Warnings: NSObject {
     private(set) var current: [Warning] = []
     private var revision: UInt64 = 0
 
+    /// Before the app has finished launching, so that a click on a notification from an earlier run,
+    /// or one that launches Soroband, is heard. Asks for no permission.
+    func start() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
     /// After each poll. `revision` is the gauges', which changes with the core's list.
     func polled(revision: UInt64, read: () -> [Warning] = { Core.resources?.warnings ?? [] }, send: (Warning) -> Void) {
         guard revision != self.revision else { return }
@@ -81,20 +87,24 @@ final class Warnings: NSObject {
     }
 
     /// Sends the notification. The first one has macOS ask whether Soroband may, and is sent once
-    /// allowed; a later one of the same kind takes its place in Notification Center.
+    /// allowed, if the problem is still there; a later one of the same kind takes its place in
+    /// Notification Center.
     private func notify(_ warning: Warning) {
         let center = UNUserNotificationCenter.current()
-        center.delegate = self
-        let content = UNMutableNotificationContent()
-        content.title = warning.title
-        content.body = warning.detail(now: .now)
-        let request = UNNotificationRequest(identifier: warning.kind.rawValue, content: content, trigger: nil)
+        let id = warning.kind.rawValue
         Task {
             do {
-                guard try await center.requestAuthorization(options: [.alert]) else { return }
-                try await center.add(request)
+                guard try await center.requestAuthorization(options: [.alert]) else {
+                    NSLog("Soroband: the warning %@ was not shown: notifications are off for Soroband", id)
+                    return
+                }
+                guard current.contains(where: warning.isSame) else { return }
+                let content = UNMutableNotificationContent()
+                content.title = warning.title
+                content.body = warning.detail(now: .now)
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
             } catch {
-                NSLog("Soroband: the warning %@ was not shown: %@", request.identifier, error.localizedDescription)
+                NSLog("Soroband: the warning %@ was not shown: %@", id, error.localizedDescription)
             }
         }
     }
