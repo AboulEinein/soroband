@@ -83,7 +83,12 @@ fn blocks_that_clones_or_names_share_count_once() {
 #[test]
 fn without_full_access_the_folders_macos_asks_about_are_left_alone() {
     let root = temp_dir("asks");
-    for folder in ["Documents", "Library/Containers/app", "code/Documents"] {
+    for folder in [
+        "Documents",
+        "Library/Containers/app",
+        "Library/Calendars",
+        "code/Documents",
+    ] {
         fill(&root.join("Users/someone").join(folder).join("file"), 1);
     }
     let mut scan = Scan::new(&root, 0, false);
@@ -94,8 +99,10 @@ fn without_full_access_the_folders_macos_asks_about_are_left_alone() {
             .folders
             .contains_key("Users/someone/Library/Containers")
     );
+    assert!(!scan.folders.contains_key("Users/someone/Library/Calendars"));
     assert!(scan.folders.contains_key("Users/someone/code/Documents"));
-    assert_eq!(mib(walk_all(&root, 0)[""]), 3);
+    assert_eq!(mib(scan.folders[""]), 1);
+    assert_eq!(mib(walk_all(&root, 0)[""]), 4);
 }
 
 #[test]
@@ -257,7 +264,7 @@ fn bundles() -> Vec<Bundle> {
 }
 
 fn listed(table: &Table) -> Vec<(String, u64)> {
-    rows_for(table, "Users/me", &bundles())
+    rows_for(table, "Users/me", &bundles(), &[])
         .into_iter()
         .map(|row| (row.name, row.bytes))
         .collect()
@@ -343,9 +350,9 @@ fn every_byte_of_the_disk_is_in_one_row() {
         named(&[
             ("Snapshots and unreadable", 60),
             ("~/code", 50),
-            // 4 at the root, 1 in Applications, 10 in Library, 15 in System, 2 in Users and 5 in
+            // 4 at the root, 10 in Library, 15 in System, 2 in Users and 5 in
             // private.
-            ("macOS", 37),
+            ("macOS", 36),
             ("~/Library/pnpm", 30),
             ("iOS Simulator", 25),
             ("Temporary files", 20),
@@ -355,6 +362,7 @@ fn every_byte_of_the_disk_is_in_one_row() {
             ("/Users/other", 8),
             ("/opt", 6),
             ("Docker", 4),
+            ("Small apps", 1),
         ])
     );
 }
@@ -367,7 +375,7 @@ fn a_folder_opens_where_its_folders_differ() {
         ("Users/me/work/only/a", 50),
         ("Users/me/work/only/b", 30),
     ]);
-    let rows = rows_for(&table, "Users/me", &[]);
+    let rows = rows_for(&table, "Users/me", &[], &[]);
     assert_eq!(rows[0].id, "/Users/me/work");
     let parts: Vec<_> = rows[0].parts.iter().map(|p| (&*p.name, p.bytes)).collect();
     assert_eq!(parts, [("only/a", 50), ("only/b", 30)]);
@@ -481,4 +489,53 @@ fn the_lock_does_not_empty_a_file_it_is_linked_to() {
     std::os::unix::fs::symlink(dir.join("precious"), dir.join(LOCK_NAME)).unwrap();
     assert!(measure(&dir, false).is_err());
     assert_eq!(fs::read_to_string(dir.join("precious")).unwrap(), "data");
+}
+
+/// A refresh runs while the user waits for the list: a folder that filled with files since it was
+/// last measured must not turn it into a walk.
+#[test]
+fn a_refresh_stops_at_its_budget_in_a_folder_that_filled_up() {
+    let root = temp_dir("filled");
+    fill(&root.join("x/file"), 2);
+    let mut folders = walk_all(&root, 1 << 20);
+    for folder in 0..50 {
+        for file in 0..10 {
+            let path = root.join(format!("x/{folder}/{file}"));
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "").unwrap();
+        }
+    }
+    let before = folders["x"];
+    scan::refresh(&root, &mut folders, 1 << 20, 60, true);
+    assert_eq!(folders["x"].bytes, before.bytes, "kept until the next walk");
+    let looked = folders["x"].entries;
+    assert!((60..80).contains(&looked), "looked at {looked} of 551");
+}
+
+/// Apps too small for the table are not macOS, and macOS is more than its files among the user's.
+#[test]
+fn small_apps_and_the_system_volumes_have_their_own_place() {
+    let table = table(&[
+        ("", 100),
+        ("Applications", 60),
+        ("Applications/Docker.app", 50),
+    ]);
+    let volume = Part {
+        name: "The system itself".into(),
+        path: "/".into(),
+        bytes: 13,
+    };
+    let rows = rows_for(
+        &table,
+        "Users/me",
+        &bundles(),
+        std::slice::from_ref(&volume),
+    );
+    let row = |name: &str| rows.iter().find(|r| r.name == name).unwrap();
+    assert_eq!(row("Small apps").bytes, 10);
+    assert_eq!(row("macOS").bytes, 40 + 13);
+    assert!(row("macOS").parts.contains(&volume));
+    // Every Mac has the sealed system volume, of several gigabytes.
+    let real = super::rows::system_volumes();
+    assert!(real.iter().any(|p| p.path == "/" && p.bytes > 1_000 * MB));
 }

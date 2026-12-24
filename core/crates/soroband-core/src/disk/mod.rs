@@ -297,7 +297,7 @@ pub fn full_disk_access() -> bool {
 /// ```
 ///
 /// `measured` is false until a whole walk has finished; the rows are then what the walk under
-/// way has found so far, `found` bytes of the volume's `used`. `full_access` is how the table was
+/// way has found so far, `found` bytes of the disk's `used`. `full_access` is how the table was
 /// made, `refreshed` the Unix time it was last brought up to date, or null. A row's kind is
 /// `app`, `folder`, `system` or `unseen` ([`Kind`]).
 #[must_use]
@@ -308,13 +308,15 @@ pub fn summary(dir: &Path) -> serde_json::Value {
     let table = table.filter(|t| t.complete || measuring);
     let rows = table.as_ref().map(rows).unwrap_or_default();
     let table = table.unwrap_or_default();
+    // Volumes of macOS's own on the same disk, which are in the rows whole.
+    let system: u64 = rows::system_volumes().iter().map(|part| part.bytes).sum();
     serde_json::json!({
         "measured": table.complete,
         "measuring": measuring,
         "full_access": table.full_access,
         "refreshed": table.complete.then_some(table.refreshed),
-        "found": table.total(),
-        "used": table.used,
+        "found": table.total() + system,
+        "used": table.used + system,
         "rows": rows.iter().map(|row| serde_json::json!({
             "id": row.id,
             "name": row.name,

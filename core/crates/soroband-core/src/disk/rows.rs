@@ -77,7 +77,25 @@ pub fn rows(table: &Table) -> Vec<Row> {
     for dir in ["Applications".to_owned(), format!("{home}/Applications")] {
         find_bundles(&dir, true, &mut bundles);
     }
-    rows_for(table, home, &bundles)
+    rows_for(table, home, &bundles, &system_volumes())
+}
+
+/// What macOS keeps on volumes of its own beside the one user data is on.
+pub(super) fn system_volumes() -> Vec<Part> {
+    [
+        ("The system itself", "/"),
+        ("Memory on disk (swap)", "/System/Volumes/VM"),
+        ("Start-up and updates", "/System/Volumes/Preboot"),
+    ]
+    .into_iter()
+    .filter_map(|(name, path)| {
+        Some(Part {
+            name: name.to_owned(),
+            path: path.to_owned(),
+            bytes: super::volume_used(Path::new(path)).ok()?,
+        })
+    })
+    .collect()
 }
 
 /// The apps in `dir` and, when `deeper`, in the folders in it.
@@ -151,7 +169,7 @@ struct List<'a> {
     rows: BTreeMap<String, Row>,
 }
 
-pub(super) fn rows_for(table: &Table, home: &str, bundles: &[Bundle]) -> Vec<Row> {
+pub(super) fn rows_for(table: &Table, home: &str, bundles: &[Bundle], system: &[Part]) -> Vec<Row> {
     let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for path in table.folders.keys().filter(|p| !p.is_empty()) {
         // While the first walk runs, a finished folder's own parents are not in the table yet:
@@ -174,6 +192,12 @@ pub(super) fn rows_for(table: &Table, home: &str, bundles: &[Bundle]) -> Vec<Row
         rows: BTreeMap::new(),
     };
     list.shelf("");
+    for part in system {
+        list.add(SYSTEM, SYSTEM, Kind::System, &part.path[1..], part.bytes);
+        let row = list.rows.get_mut(SYSTEM).expect("added above");
+        row.parts.pop();
+        row.parts.push(part.clone());
+    }
     let mut rows: Vec<Row> = list.rows.into_values().collect();
     if table.complete && table.used > table.found {
         rows.push(Row {
@@ -232,6 +256,8 @@ impl List<'_> {
             if self.is_home(path) {
                 let name = self.short(path);
                 self.add(path, &name, Kind::Folder, path, rest);
+            } else if path == "Applications" {
+                self.add(path, "Small apps", Kind::Folder, path, rest);
             } else {
                 self.add(SYSTEM, SYSTEM, Kind::System, path, rest);
             }

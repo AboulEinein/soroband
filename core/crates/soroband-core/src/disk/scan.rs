@@ -42,7 +42,8 @@ const ASKS: &[&str] = &[
     "Library/Mobile Documents",
 ];
 
-/// Folders in a home folder that macOS closes to an app without Full Disk Access, without asking.
+/// Folders in a home folder that macOS closes to an app without Full Disk Access, or asks about
+/// as it does for the calendar and contacts. Without it a scan leaves them out too.
 const CLOSED: &[&str] = &[
     ".Trash",
     "Library/Accounts",
@@ -91,6 +92,8 @@ pub(super) struct Scan<'a> {
     pub folders: Folders,
     /// Bytes measured so far.
     seen: u64,
+    /// Files and folders it may still look at; at 0 the scan ends where it is.
+    left: u64,
     progress: Option<(Progress<'a>, Instant)>,
     buffer: Vec<u64>,
 }
@@ -103,9 +106,16 @@ impl<'a> Scan<'a> {
             full_access,
             folders: Folders::new(),
             seen: 0,
+            left: u64::MAX,
             progress: None,
             buffer: vec![0; 8192],
         }
+    }
+
+    /// Ends the scan once it has looked at `entries` files and folders, a folder's worth late.
+    fn at_most(mut self, entries: u64) -> Self {
+        self.left = entries;
+        self
     }
 
     /// Calls `report` every few seconds with the folders finished and the bytes seen so far.
@@ -150,14 +160,18 @@ impl<'a> Scan<'a> {
             bytes: listing.bytes,
             entries: listing.files + 1,
         };
+        self.left = self.left.saturating_sub(folder.entries);
         for name in listing.subfolders {
+            if self.left == 0 {
+                break;
+            }
             let text = String::from_utf8_lossy(&name);
             let child = if path.is_empty() {
                 text.into_owned()
             } else {
                 format!("{path}/{text}")
             };
-            if !self.full_access && asks(&child) {
+            if !self.full_access && is_protected(&child) {
                 continue;
             }
             // A folder that cannot be read counts for nothing.
@@ -299,9 +313,9 @@ fn is_at(fd: c_int, path: &str) -> bool {
     asked == 0 && rest.is_some_and(|rest| rest.ends_with(b"/"))
 }
 
-/// Whether macOS would ask the user before letting an app without Full Disk Access list `path`.
-fn asks(path: &str) -> bool {
-    in_home(path).is_some_and(|inside| ASKS.contains(&inside))
+/// Whether macOS closes `path` to an app without Full Disk Access, or asks the user first.
+fn is_protected(path: &str) -> bool {
+    in_home(path).is_some_and(|inside| ASKS.contains(&inside) || CLOSED.contains(&inside))
 }
 
 /// Whether the name of the folder at `path` is one an app needs Full Disk Access or the user's
@@ -342,7 +356,7 @@ pub(super) fn refresh(
             !path.is_empty()
                 && cheap(folder)
                 // Reading one without Full Disk Access would ask the user.
-                && (full_access || !std::iter::once(path.as_str()).chain(parents(path)).any(asks))
+                && (full_access || !std::iter::once(path.as_str()).chain(parents(path)).any(is_protected))
                 && !parents(path).any(|p| !p.is_empty() && folders.get(p).is_some_and(cheap))
         })
         .map(|(path, &folder)| (path.clone(), folder))
@@ -353,13 +367,21 @@ pub(super) fn refresh(
         if looked + old.entries > budget {
             continue;
         }
-        let mut scan = Scan::new(root, smallest, full_access);
+        let mut scan = Scan::new(root, smallest, full_access).at_most(budget - looked);
         let new = match scan.measure(&path) {
             Ok(new) => new,
             Err(error) if error.kind() == io::ErrorKind::NotFound => Folder::default(),
             Err(_) => continue,
         };
         looked += new.entries;
+        if scan.left == 0 {
+            // It holds far more files than when it was last measured: its size waits for the next
+            // whole walk, and its new count keeps it out of the next refreshes.
+            if let Some(folder) = folders.get_mut(&path) {
+                folder.entries = new.entries;
+            }
+            break;
+        }
         let under = format!("{path}/");
         folders.retain(|p, _| *p != path && !p.starts_with(&under));
         folders.append(&mut scan.folders);

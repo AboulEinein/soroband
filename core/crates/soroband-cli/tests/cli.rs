@@ -695,18 +695,22 @@ fn disk_shows_a_finished_walk_only() {
         assert!(text.starts_with("Not measured yet"), "{text}");
     }
     let text = String::from_utf8(table(1).stdout).unwrap();
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    assert_eq!(
-        lines,
-        [
-            "50.00 GB  /Users/Shared",
-            "30.00 GB  macOS",
-            "10.00 GB  Snapshots and unreadable",
-        ]
-    );
+    for line in [
+        "50.00 GB  /Users/Shared",
+        "10.00 GB  Snapshots and unreadable",
+    ] {
+        assert!(text.lines().any(|l| l.trim() == line), "{line} in {text}");
+    }
     let json = json_of(&soroband(&dir, &["disk", "--json"]));
     assert_eq!(json["refreshed"], 200);
-    assert_eq!(json["rows"][0]["parts"][0]["path"], "/Users/Shared/films");
+    let rows = json["rows"].as_array().unwrap();
+    let row = |name: &str| rows.iter().find(|r| r["name"] == name).unwrap();
+    assert_eq!(
+        row("/Users/Shared")["parts"][0]["path"],
+        "/Users/Shared/films"
+    );
+    // The 30 GB left over, and this Mac's own system volumes.
+    assert!(row("macOS")["bytes"].as_u64().unwrap() > 30_000_000_000);
 }
 
 #[test]
