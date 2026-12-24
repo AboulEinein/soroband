@@ -624,8 +624,20 @@ fn a_tool_keeps_its_own_row_whatever_app_started_it() {
 }
 
 #[test]
-fn a_simulated_os_is_the_ios_simulator() {
-    let daemon = "/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS.simruntime/Contents/\
-                  Resources/RuntimeRoot/usr/libexec/backboardd";
-    assert_eq!(footprint(&helper(daemon, None), "iOS Simulator"), 8_000);
+fn a_simulated_os_is_the_ios_simulator_and_an_app_installed_in_it_is_not() {
+    let runtime = "/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS.simruntime/Contents/\
+                   Resources/RuntimeRoot";
+    for path in [
+        format!("{runtime}/usr/libexec/backboardd"),
+        format!("{runtime}/Applications/Maps.app/Maps"),
+        "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/XPCServices/\
+         SimulatorTrampoline.xpc/Contents/MacOS/SimulatorTrampoline"
+            .to_owned(),
+    ] {
+        let reading = helper(&path, None);
+        assert_eq!(footprint(&reading, "iOS Simulator"), 8_000, "{path}");
+    }
+    let installed = "/Users/user/Library/Developer/CoreSimulator/Devices/1/data/Containers/\
+                     Bundle/Application/2/Mine.app/Mine";
+    assert_eq!(footprint(&helper(installed, None), "Mine"), 8_000);
 }

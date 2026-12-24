@@ -786,17 +786,17 @@ fn app_of(host: &mut impl ResourceHost, pid: u32) -> Option<App> {
     Some(responsible.unwrap_or(app))
 }
 
-/// The app of the executable at `path`, with the simulated OS's own files as [`SIMULATOR`].
+/// The app of the executable at `path`, with everything a Simulator runtime ships (its daemons and
+/// its own apps) and the programs that run it as [`SIMULATOR`]. An app installed in the simulator
+/// lives outside the runtime and keeps its own name.
 fn named(path: &str) -> App {
-    let app = App::from_executable(path);
-    let simulated = path.contains(SIMULATOR_RUNTIME_ROOT) && app == App::services();
-    if simulated || path.contains("/CoreSimulator.framework/") {
+    if path.contains(SIMULATOR_RUNTIME_ROOT) || path.contains("/CoreSimulator.framework/") {
         return App {
             id: SIMULATOR.to_owned(),
             name: SIMULATOR.to_owned(),
         };
     }
-    app
+    App::from_executable(path)
 }
 
 /// What process `pid` used since the last read: its growth if it was read then (in the same
