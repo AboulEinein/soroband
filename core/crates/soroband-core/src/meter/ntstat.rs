@@ -309,7 +309,7 @@ mod tests {
             assert_ne!(filter & accepted, 0, "{accepted:#x}");
         }
         assert_ne!(filter & FILTER_USE_UPDATE_FOR_ADD, 0);
-        // Either flag would let a flow idle at startup skip its baseline (see the gotchas).
+        // Either flag would let a flow idle at startup skip its baseline (see `docs/gotchas.md`).
         assert_eq!(
             filter & (FILTER_PROVIDER_NOZERODELTAS | FILTER_SUPPRESS_BORING_POLL),
             0

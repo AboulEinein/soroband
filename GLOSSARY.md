@@ -352,7 +352,7 @@ The milestone table in `docs/plan.md`, the record of progress. The core's `Ledge
 Milestone branches each made from the previous milestone's branch, with its PR against that branch.
 
 **Hand checklist**:
-The steps a milestone needs a person for (a permission prompt, a real hotspot), listed in the PR and the handover.
+The steps a milestone needs a person for (a permission prompt, a real hotspot), listed in the PR and in `docs/hand-checklists.md`.
 
 **Daily-use week**:
 M3's exit criterion: the user runs the dogfood build every day for a week.
@@ -378,40 +378,3 @@ A `traffic.sh` run over the network-quality cutoff, with another curl in the win
 
 **Network-quality cutoff**:
 Duplicate bytes for curl's flow under 1% of the body; one of the conditions for a judged run.
-
-**Round**:
-One blind review of a PR, posted on it.
-
-**Planned rounds**:
-The rounds a PR expects, written in its description before round 1; a budget for judgment, not a limit. Whether another round runs is judged after each one.
-_Avoid_: round cap
-
-**Blind loop**:
-The blind review rounds of a PR, run while it is a draft and again for fixes that change behavior after CodeRabbit's review. CodeRabbit reviews once it first ends.
-
-**Review retro**:
-A PR's entry in `docs/review-retros.md`: the findings of each review (blind rounds, direct reviews, CodeRabbit) and their origins, then why the review took the rounds it did and what to change. Not the retrospective, which is written only in a reassessment.
-
-**Finding origin**:
-Why a finding showed up in the review it did, one of a fixed set in `docs/review-retros.md`.
-
-**Miss cause**:
-Why the blind loop missed a valid CodeRabbit finding, one of a fixed set in `docs/coderabbit-findings.md`.
-
-**Reach list**:
-The Reach section of a PR body: the callers, consumers, paths into changed state and boundaries the diff reaches, each with how it is covered, written by the developer from `REVIEW.md`'s rules before review. A reach the reviewer finds missing from it is a finding against it.
-
-**Sibling search**:
-The search that comes with every fix: name the defect class, find the same defect elsewhere in the repository, test and fix each, and state it as `Siblings checked: <search>, <result>`.
-
-**Records-only commit**:
-A commit that changes only the records (rows, entries and retros) in `docs/review-retros.md` and `docs/coderabbit-findings.md`. How it is reviewed is in `docs/review.md` (Rounds step 4, CodeRabbit step 7).
-
-**Blind reviewer**:
-A fresh agent each round that sees only the PR and its requirements.
-
-**Conductor**:
-The thread that starts milestone sessions in an unattended run and writes no code.
-
-**Retrospective**:
-The PR comment written in a reassessment (a fixed finding came back, or the findings repeat in kind or stop shrinking), naming the root cause and a way forward.

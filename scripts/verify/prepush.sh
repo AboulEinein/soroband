@@ -16,11 +16,9 @@ if [[ -z $expected ]]; then
   exit 1
 fi
 if [[ $local_major != "$expected" ]]; then
-  print -u2 "prepush: warning: this Mac builds with Xcode $local_major, CI with Xcode $expected; wait for CI before a review round."
+  print -u2 "prepush: warning: this Mac builds with Xcode $local_major, CI with Xcode $expected; CI may still fail."
 fi
 
-print "== records"
-scripts/verify/records-lint.py
 print "== core"
 (
   cd core

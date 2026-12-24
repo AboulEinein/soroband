@@ -52,4 +52,4 @@ prototypes/ui-spike/run.sh
 - Soroband runs all day, so every change respects the budget in [`docs/design.md`](docs/design.md#performance-budget): idle CPU ≤ 0.1% (a live speed in the menu bar is an accepted exception, see `docs/plan.md` M6), memory ≤ 25 MB with no window open. If your change touches the engine or a long-lived view, include before and after measurements.
 - Soroband reads counters and metadata only. Changes that inspect packet contents or send data off the Mac will not be accepted.
 - Kernel recordings used as test fixtures are anonymized before they are committed (see `core/README.md`).
-- Maintainer work is reviewed by a fresh blind reviewer each round, as [`docs/review.md`](docs/review.md) describes.
+- What review a pull request gets is in [`docs/review.md`](docs/review.md).
