@@ -67,5 +67,5 @@ Things learned the hard way that no file or config will tell you. Read the secti
 - A pointer can leave the island without `mouseExited` arriving, so while it is on the island a 1 s check looks for it.
 
 **GitHub**
-- The `main` ruleset requires the Core, App and CodeRabbit checks, an up-to-date branch and resolved threads. A PR stacked on another PR's branch keeps that branch as its base; before merging the lower PR, retarget the stacked one with `gh pr edit <n> --base main`, so deleting the merged branch cannot close it.
+- The `main` ruleset requires the Core and App checks and resolved threads. A PR stacked on another PR's branch keeps that branch as its base; before merging the lower PR, retarget the stacked one with `gh pr edit <n> --base main`, so deleting the merged branch cannot close it.
 - Force-pushing is refused for agents on this Mac; bring a branch up to date by merging `main` into it.

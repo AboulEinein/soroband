@@ -16,15 +16,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What a pull request changes, so that one with only documents or prototypes takes no Mac runner.
+  # The main ruleset requires the Core and App jobs by name: a job skipped by its `if` counts as
+  # passed, while a workflow skipped by `paths-ignore` would leave them pending.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+      watchdog: ${{ steps.files.outputs.watchdog }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request is checked out as its merge commit, whose first parent is the base.
+          fetch-depth: 2
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          watchdog=true
+          if [[ $EVENT == pull_request ]]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$files"
+            # The App job reads docs/verification.md for the Xcode version.
+            grep -qvE '^(docs|prototypes)/|\.md$' <<< "$files" \
+              || grep -qx 'docs/verification.md' <<< "$files" || code=false
+            grep -qE '^scripts/verify/watchdog|^\.github/workflows/ci\.yml$' <<< "$files" || watchdog=false
+          fi
+          echo "code=$code watchdog=$watchdog"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "watchdog=$watchdog" >> "$GITHUB_OUTPUT"
+
   core:
     name: Core (fmt, clippy, test)
+    needs: changes
+    # Only a clear "no code" skips the job: it also runs when the changes job fails.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: core
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
@@ -38,13 +75,15 @@ jobs:
 
   rust-version:
     name: Core on rust-version (build, test)
+    # On main and for a release only: it rarely finds what the Core job does not.
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: core
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # The oldest Rust core/Cargo.toml promises to build with, read from it so the two cannot drift.
@@ -70,10 +109,15 @@ jobs:
 
   app:
     name: App (bridge tests, unsigned universal build)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 15
+    env:
+      # A pull request builds for Apple silicon only; main and a release build the universal app.
+      BUILD_ARCHS: ${{ github.event_name == 'pull_request' && 'arm64' || 'arm64 x86_64' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal -t aarch64-apple-darwin,x86_64-apple-darwin && rustup default stable
@@ -96,7 +140,8 @@ jobs:
       - run: xcrun swift-format lint --strict --recursive app
       - run: scripts/verify/install-guard.sh
       - run: scripts/verify/watchdog-guard.sh
-      - run: scripts/build-core.sh
+        if: needs.changes.outputs.watchdog != 'false'
+      - run: scripts/build-core.sh $BUILD_ARCHS
       # Snapshot tests stay local: their rendering depends on the runner's macOS and fonts. A run
       # still going after 8 minutes (about 3 minutes at most when it passes) is hung: the watchdog
       # prints the test host's stacks and stops it.
@@ -108,5 +153,5 @@ jobs:
       - run: >
           xcodebuild -project app/Soroband.xcodeproj -scheme Soroband -configuration Release
           -derivedDataPath build/DerivedData -destination generic/platform=macOS
-          ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
-      - run: lipo build/DerivedData/Build/Products/Release/Soroband.app/Contents/MacOS/Soroband -verify_arch arm64 x86_64
+          ARCHS="$BUILD_ARCHS" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - run: lipo build/DerivedData/Build/Products/Release/Soroband.app/Contents/MacOS/Soroband -verify_arch $BUILD_ARCHS
