@@ -28,6 +28,8 @@ macOS shows how much data crossed the network, but not which app used it or on w
 
 <p align="center"><img src="docs/screenshots/history.png" width="800" alt="The History window on October 2026: 176.47 GB across five networks, a daily chart stacked by network, the top apps and a weekday-by-hour heatmap"></p>
 
+<p align="center"><img src="docs/screenshots/island.png" width="480" alt="The peek under the notch: CPU now 86%, node 13%; memory used 26.4 GB, Google Chrome 8.7 GB; disk free 194 GB of 994 GB"></p>
+
 ## Install
 
 Soroband needs macOS 14 (Sonoma) or later. Per-app counting needs macOS 27 for now: Soroband reads the kernel's per-connection records only in the layouts it has seen on a real Mac, and on macOS 14 to 26 it counts each network's total without the per-app breakdown, local-network traffic (a NAS, AirPlay, Time Machine) included.
