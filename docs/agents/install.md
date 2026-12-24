@@ -108,7 +108,7 @@ If `pgrep` prints nothing after the release route, macOS blocked the launch: ask
 
 If `~/.local/bin` is not on the user's `PATH` (`echo $PATH`), offer to add `export PATH="$HOME/.local/bin:$PATH"` to their shell profile.
 
-Soroband has no Dock icon: it lives in the menu bar as a network icon with today's usage. Ask the user to confirm they see it. If they do not, the menu bar is probably full and the item is hidden behind the notch or by a menu bar manager; quitting another menu bar app or hiding items in it makes room.
+Soroband has no Dock icon: it lives in the menu bar as its glyph with today's usage. Ask the user to confirm they see it. If they do not, the menu bar is probably full and the item is hidden behind the notch or by a menu bar manager; quitting another menu bar app or hiding items in it makes room.
 
 ## 5. Location permission
 

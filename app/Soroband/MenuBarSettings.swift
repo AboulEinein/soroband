@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Settings › Menu Bar: what the menu bar item shows, in which order and style, beside which icon,
-/// with a preview of the menu bar pinned above. Every change applies at once; Revert goes back to
-/// the layout the page opened with.
+/// Settings › Menu Bar: what the menu bar item shows, in which order and style, with
+/// a preview of the menu bar pinned above. Every change applies at once; Revert goes back to the
+/// layout the page opened with.
 struct MenuBarSettings: View {
     let usage: Usage
-    /// The preview's clock, and the current network's kind and name.
+    /// The preview's clock, and the current network's name.
     var now = Date.now
-    var kind: NetworkKind? = NetworkMonitor.shared.current?.kind
     var networkName: String? = NetworkMonitor.shared.current?.name
     /// The layout when the page opened.
     @State private var opened: MenuBarLayout?
@@ -32,7 +31,7 @@ struct MenuBarSettings: View {
         VStack(spacing: 0) {
             MenuBarPreview(
                 display: MenuBarDisplay.make(
-                    layout: layout, status: status, kind: kind, gauges: gauges, resources: usage.resources),
+                    layout: layout, status: status, gauges: gauges, resources: usage.resources),
                 now: now,
                 revert: opened.flatMap { opened in opened == layout ? nil : { usage.setMenuBarLayout(opened) } })
             Divider()
@@ -46,7 +45,7 @@ struct MenuBarSettings: View {
                     readings
                 }
                 SettingsSection(title: "Order", trailing: orderNote) {
-                    OrderTray(layout: layout, icon: MenuBarDisplay.icon(layout.icon, kind: kind), apply: apply)
+                    OrderTray(layout: layout, apply: apply)
                 }
                 SettingsSection(title: "Style") {
                     HStack(alignment: .top, spacing: 10) {
@@ -54,7 +53,7 @@ struct MenuBarSettings: View {
                             StyleCard(
                                 style: style,
                                 display: MenuBarDisplay.make(
-                                    layout: styled(style), status: status, kind: kind, gauges: gauges,
+                                    layout: styled(style), status: status, gauges: gauges,
                                     resources: usage.resources),
                                 isSelected: layout.style == style
                             ) {
@@ -64,18 +63,6 @@ struct MenuBarSettings: View {
                     }
                 }
                 SettingsCard {
-                    SettingsRow(title: "Icon", detail: iconNote) {
-                        Picker(
-                            "Icon",
-                            selection: Binding(get: { layout.icon }, set: { icon in apply { $0.icon = icon } })
-                        ) {
-                            ForEach(MenuBarIcon.allCases) { Text($0.label).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
-                    Divider().padding(.leading, 14)
                     SettingsRow(title: "Count today on", detail: scopeNote) {
                         Picker(
                             "Count today on",
@@ -159,13 +146,6 @@ struct MenuBarSettings: View {
             layout.readings.count > 1 ? "Each pair stacks, the first on top" : "One reading draws at full size"
         case .labeled: "Side by side, left to right"
         case .inline: "One line, left to right"
-        }
-    }
-
-    private var iconNote: String {
-        switch layout.icon {
-        case .network: "The kind of network you are on: Wi‑Fi, hotspot or Ethernet."
-        case .soroband: "The Soroband mark, on every network."
         }
     }
 
@@ -268,13 +248,14 @@ private struct EnergyNote: View {
 /// move it there.
 private struct OrderTray: View {
     let layout: MenuBarLayout
-    let icon: MenuBarDisplay.Icon
     let apply: ((inout MenuBarLayout) -> Void) -> Void
 
     var body: some View {
         SettingsCard {
             HStack(spacing: 10) {
-                iconImage.foregroundStyle(.tertiary)
+                Image(MenuBarDisplay.glyphName).resizable()
+                    .frame(width: MenuBarDisplay.glyphSize, height: MenuBarDisplay.glyphSize)
+                    .foregroundStyle(.tertiary)
                 if layout.readings.isEmpty {
                     Text("The icon alone. Pick a reading above to show it beside the icon.")
                         .foregroundStyle(.secondary)
@@ -300,15 +281,6 @@ private struct OrderTray: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(minHeight: 76)
-        }
-    }
-
-    @ViewBuilder private var iconImage: some View {
-        switch icon {
-        case .symbol(let symbol): Image(systemName: symbol).font(.system(size: 15))
-        case .glyph:
-            Image(MenuBarDisplay.glyphName).resizable()
-                .frame(width: MenuBarDisplay.glyphSize, height: MenuBarDisplay.glyphSize)
         }
     }
 

@@ -76,10 +76,6 @@ pub const MENU_BAR_MAX_READINGS: usize = 4;
 pub const MENU_BAR_STYLE: &str = "menu_bar_style";
 /// The values of [`MENU_BAR_STYLE`].
 pub const MENU_BAR_STYLE_OPTIONS: &[&str] = &["stacked", "labeled", "inline"];
-/// Key of the menu bar item's icon: the current network's kind, or the Soroband glyph.
-pub const MENU_BAR_ICON: &str = "menu_bar_icon";
-/// The values of [`MENU_BAR_ICON`].
-pub const MENU_BAR_ICON_OPTIONS: &[&str] = &["network", "soroband"];
 /// Key of how long the UI process stays running after its last window closes (the linger), or
 /// `always` to keep it running.
 pub const UI_LINGER: &str = "ui_linger";
@@ -295,16 +291,6 @@ pub const SCHEMA: &[Setting] = &[
         description: "How the menu bar item draws its readings: stacked (in pairs, the first \
                       on top, in a smaller size), labeled (each under a small caption) or inline \
                       (one line).",
-    },
-    Setting {
-        key: MENU_BAR_ICON,
-        kind: Kind::Choice {
-            options: MENU_BAR_ICON_OPTIONS,
-            default: "network",
-        },
-        description: "The menu bar item's icon: network (the current network's kind) or soroband \
-                      (the Soroband glyph). While counting has stopped it shows a warning sign \
-                      either way.",
     },
     Setting {
         key: UI_LINGER,
@@ -594,10 +580,10 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::{
-        ACCENT, APP_ICON, APPEARANCE, Error, ISLAND, MENU_BAR_ICON, MENU_BAR_READINGS,
-        MENU_BAR_SCOPE, MENU_BAR_STYLE, RESET_HOUR, RESOURCE_CPU, RESOURCE_DISK,
-        RESOURCE_DISK_UNIT, RESOURCE_DISK_VOLUME, RESOURCE_MEASURES, RESOURCE_MEMORY,
-        RESOURCE_MEMORY_UNIT, RESOURCE_MINUTES_DAYS, RESOURCES, Settings, UI_LINGER, plain,
+        ACCENT, APP_ICON, APPEARANCE, Error, ISLAND, MENU_BAR_READINGS, MENU_BAR_SCOPE,
+        MENU_BAR_STYLE, RESET_HOUR, RESOURCE_CPU, RESOURCE_DISK, RESOURCE_DISK_UNIT,
+        RESOURCE_DISK_VOLUME, RESOURCE_MEASURES, RESOURCE_MEMORY, RESOURCE_MEMORY_UNIT,
+        RESOURCE_MINUTES_DAYS, RESOURCES, Settings, UI_LINGER, plain,
     };
     use std::path::PathBuf;
 
@@ -751,31 +737,6 @@ mod tests {
         assert_eq!(settings.get(MENU_BAR_SCOPE).unwrap().value, "network");
         assert_eq!(settings.get(MENU_BAR_READINGS).unwrap().value, "total");
         assert_eq!(settings.get(MENU_BAR_STYLE).unwrap().value, "stacked");
-        assert_eq!(settings.get(MENU_BAR_ICON).unwrap().value, "network");
-    }
-
-    /// The icon is one of its two words exactly: the app knows no other, so anything else is
-    /// refused rather than stored for the app to ignore.
-    #[test]
-    fn menu_bar_icon_is_network_or_soroband() {
-        let mut settings = Settings::default();
-        settings.set(MENU_BAR_ICON, "soroband").unwrap();
-        assert_eq!(settings.get(MENU_BAR_ICON).unwrap().value, "soroband");
-        // Typed text is trimmed, as for every word setting.
-        settings.set(MENU_BAR_ICON, " network ").unwrap();
-        assert_eq!(settings.get(MENU_BAR_ICON).unwrap().value, "network");
-        for bad in ["", "Soroband", "soroband,network", "glyph", "none"] {
-            let error = settings.set(MENU_BAR_ICON, bad).unwrap_err().to_string();
-            assert!(
-                error.contains("is not one of network, soroband"),
-                "{bad:?}: {error}"
-            );
-        }
-        assert_eq!(
-            settings.get(MENU_BAR_ICON).unwrap().value,
-            "network",
-            "a refused value changes nothing"
-        );
     }
 
     /// Readings are kept in the order given, which is the order the item draws them in.
@@ -1040,17 +1001,6 @@ mod tests {
             "always",
             "a refused value changes nothing"
         );
-    }
-
-    #[test]
-    fn stored_menu_bar_icon_from_a_hand_edit_falls_back_to_the_network_icon() {
-        let path = temp_file("menu-bar-icon-hand-edit");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"menu_bar_icon": "rainbow"}"#).unwrap();
-        let current = Settings::load(&path).unwrap().get(MENU_BAR_ICON).unwrap();
-        assert_eq!(current.value, "network");
-        assert!(current.is_default);
-        assert!(current.problem.unwrap().contains("is not one of"));
     }
 
     #[test]

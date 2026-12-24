@@ -17,25 +17,6 @@ enum MenuBarScope: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The menu bar item's icon: the core's `menu_bar_icon` setting.
-enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
-    /// The current network's kind.
-    case network
-    /// The Soroband glyph, whatever the network.
-    case soroband
-
-    static let settingKey = "menu_bar_icon"
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .network: "Network"
-        case .soroband: "Soroband"
-        }
-    }
-}
-
 /// One reading the menu bar item can show: an item of the core's `menu_bar_readings`.
 enum MenuBarReading: String, Codable, CaseIterable, Identifiable {
     case total
@@ -192,7 +173,7 @@ enum MenuBarStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// What the menu bar item shows: an icon, and up to four readings beside it, in order, counting
+/// What the menu bar item shows beside its icon: up to four readings, in order, counting
 /// today on the current network or on all of them, drawn in a style.
 struct MenuBarLayout: Codable, Equatable {
     static let maxReadings = 4
@@ -201,7 +182,6 @@ struct MenuBarLayout: Codable, Equatable {
     /// Empty for the icon alone.
     var readings: [MenuBarReading] = [.total]
     var style: MenuBarStyle = .stacked
-    var icon: MenuBarIcon = .network
 
     static let `default` = MenuBarLayout()
     static let readingsKey = "menu_bar_readings"
@@ -240,7 +220,7 @@ struct MenuBarLayout: Codable, Equatable {
 
 /// The menu bar item's icon and readings.
 struct MenuBarDisplay: Equatable {
-    /// The icon as drawn: an SF Symbol, or the Soroband glyph from the asset catalog.
+    /// The icon as drawn: the Soroband glyph from the asset catalog, or an SF Symbol.
     enum Icon: Hashable {
         case symbol(String)
         case glyph
@@ -269,7 +249,7 @@ struct MenuBarDisplay: Equatable {
     /// The widest speed the menu bar shows below 1 GB/s.
     static let widestSpeed = "999 MB/s"
 
-    var icon: Icon
+    var icon = Icon.glyph
     var style = MenuBarStyle.stacked
     var readings: [Reading]
 
@@ -293,27 +273,23 @@ struct MenuBarDisplay: Equatable {
     }
 
     /// - Today's totals are interface bytes: what crossed the interfaces, less the local-network bytes.
-    /// - The icon is the current network's kind, and usage booked to no network shows a plain one;
-    ///   or the Soroband glyph whatever the network, when the layout's icon is `soroband`.
-    /// - An engine that stopped says so, with a warning sign for either icon, instead of showing a
-    ///   count that no longer grows.
+    /// - The icon is the Soroband glyph. An engine that stopped says so, with a warning sign for an
+    ///   icon, instead of showing a count that no longer grows.
     /// - Before the first poll there is no count to show yet.
     /// - A gauge reads as the resource settings say, and is left out while its resource is not
     ///   shown (the meter is off, or the resource is turned off in Settings › Resources).
     static func make(
-        layout: MenuBarLayout, status: EngineStatus, kind: NetworkKind?, gauges: Gauges = .none,
-        resources: ResourceSettings = .default
+        layout: MenuBarLayout, status: EngineStatus, gauges: Gauges = .none, resources: ResourceSettings = .default
     ) -> MenuBarDisplay {
-        let icon = Self.icon(layout.icon, kind: kind)
         if status.state == .failed {
             return MenuBarDisplay(
                 icon: .symbol("exclamationmark.triangle"), style: .inline,
                 readings: layout.readings.isEmpty ? [] : [Reading(value: "Not counting", text: "Not counting")])
         }
-        if status.state == .starting { return MenuBarDisplay(icon: icon, style: layout.style, readings: []) }
+        if status.state == .starting { return MenuBarDisplay(style: layout.style, readings: []) }
         let today = layout.today(in: status)
         return MenuBarDisplay(
-            icon: icon, style: layout.style,
+            style: layout.style,
             readings: layout.readings.compactMap { reading in
                 if let measure = reading.measure {
                     guard resources.shows(measure), let gauge = reading.gauge(resources: resources, gauges: gauges)
@@ -327,14 +303,6 @@ struct MenuBarDisplay: Equatable {
                     text: reading.text(today: today, speed: status.speed),
                     widestValue: reading.widestValue(resources: resources))
             })
-    }
-
-    /// The icon `icon` draws on a network of `kind`, or on usage booked to no network.
-    static func icon(_ icon: MenuBarIcon, kind: NetworkKind?) -> Icon {
-        switch icon {
-        case .network: .symbol(kind?.symbol ?? unknownNetworkSymbol)
-        case .soroband: .glyph
-        }
     }
 
     /// Every change of the readings redraws the status item on each display (about 18 ms of the
