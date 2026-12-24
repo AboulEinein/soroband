@@ -15,7 +15,7 @@ The product is moving from network use to the performance of the Mac: CPU, memor
 ## Next action
 
 1. **Attribution:** rows that expand: an app into the tools it started (`node`, `java`), and "macOS & Services" into its processes.
-2. **Popover:** three gauges (CPU, memory, disk) that pick the list below them, now or today, with the network as one line at the bottom; the user picked it (2026-12-24). Under disk the list is what takes up the space, with a switch to what was read and written. The app does not measure disk space yet; how it can, and at what cost, is measured in `prototypes/disk-probe` ([`design.md`](design.md#prototypes)). Full Disk Access is asked for when the disk list is first opened.
+2. **Popover:** three gauges (CPU, memory, disk) that pick the list below them, now or today, with the network as one line at the bottom; the user picked it (2026-12-24). Under disk the list is what takes up the space, with a switch to what was read and written. The core measures disk space ([`design.md`](design.md#disk-space), `soroband disk`); the app does not show it yet. Full Disk Access is asked for when the disk list is first opened.
 3. **Warnings:** M10, as macOS notifications, with a line in the island's peek while the problem lasts.
 
 Waiting for the user: the [hand checklists](hand-checklists.md), and whether History opening in 363–416 ms with no UI process running, over M4's 300 ms, is acceptable.

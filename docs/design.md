@@ -86,6 +86,17 @@ Each app's CPU time, CPU time billed to it by daemons, disk bytes read and writt
 - **Coalition layout guard.** At the first read and hourly, each coalition with at most one exited process (the launcher `xpcproxy`) and only readable members is compared with its members' `proc_pid_rusage` read before and after it. Measured on macOS 27 (894 coalitions, 168 comparable): disk bytes, energy and footprint matched exactly; the coalition's CPU time ran 0–15% below its members' user and system time (median 1%), and billed CPU time up to 53% below on 9 of 168. The guard allows those and judges a field only where no other field's sum would pass for it. A missing call or a failed check moves the meter to the user's own processes (`proc_pid_rusage`), marked on every row it stores.
 - **Storage.** Per (hour, app) and per (UTC day, app) in one transaction once a minute; the footprint as a time-weighted sum and its peak; and the Mac total per hour, so a year's resource page reads 8,760 rows instead of about a million (38 ms against 207 ms on the synthetic year, release). The minute record keeps the gauges (with the percent of memory available, for the pressure as a percent), each local volume's free space and the five busiest apps by CPU, footprint and disk written for `resource_minutes_days` days; a minute written twice (the app stopped and started within it) replaces its apps and volumes.
 
+## Disk space
+
+What takes up the start-up disk, by app and folder (`core/crates/soroband-core/src/disk/`).
+
+- **A process of its own.** `disk::measure` runs only when the disk list opens, or for `soroband disk --measure`, in a short-lived process, so the menu bar process pays nothing for it. One runs at a time (a lock on `disk.lock` in the data directory).
+- **A whole walk, then refreshes.** The first time, it walks the volume user data is on at background priority, reading names and sizes in bulk (`getattrlistbulk`) without opening a file or downloading one from iCloud, and saves what it has every 3 seconds. After that a refresh measures again the folders with the most space per file, at most 100,000 files and folders. A whole walk runs again when the volume's own count of used space has moved by over 20 GB, or a twentieth of what it holds, more than the refreshes found (at most daily), after 30 days, and when Full Disk Access changed.
+- **The table.** `disk.tsv` in the data directory: every folder of 50 MB or more, with its size and how many files it holds. Only the user can read it. It names nothing inside a folder macOS protects (Documents, Mail, an app's container), whose space counts in that folder's own size, because any of the user's processes could read those names there without the user's permission.
+- **Shared blocks count once.** What cloned files share is split between them, and so is a file with several names.
+- **The list** (`disk/rows.rs`): an app with its bundle and the folders in `Library` named for it (by bundle identifier, name or maker), macOS, the simulators, and every other big folder. What the volume counts as used and no file accounts for (snapshots, folders it cannot read, the file system's own data) is a row of its own.
+- **Full Disk Access.** Without it, macOS shows a dialog for each protected folder an app lists, so the walk leaves out the home folder's Desktop, Documents, Downloads, Movies, Music, Pictures and other apps' containers and cloud files.
+
 ## Performance budget
 
 | Measure | Budget | Evidence |

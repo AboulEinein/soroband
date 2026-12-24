@@ -680,6 +680,35 @@ fn apps_by_takes_a_range_of_local_dates() {
     assert!(message.contains("give --from too"), "{message}");
 }
 
+/// A walk that ended early leaves a table behind: it is not shown as the disk.
+#[test]
+fn disk_shows_a_finished_walk_only() {
+    let dir = data_dir("disk");
+    let table = |complete: u8| {
+        let rows = "80000000000\t9\t\n50000000000\t2\tUsers/Shared/films\n";
+        let head = format!("soroband-disk-1\t100\t200\t90000000000\t80000000000\t{complete}\t1\n");
+        std::fs::write(dir.join("disk.tsv"), head + rows).unwrap();
+        soroband(&dir, &["disk"])
+    };
+    for output in [soroband(&dir, &["disk"]), table(0)] {
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.starts_with("Not measured yet"), "{text}");
+    }
+    let text = String::from_utf8(table(1).stdout).unwrap();
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    assert_eq!(
+        lines,
+        [
+            "50.00 GB  /Users/Shared",
+            "30.00 GB  macOS",
+            "10.00 GB  Snapshots and unreadable",
+        ]
+    );
+    let json = json_of(&soroband(&dir, &["disk", "--json"]));
+    assert_eq!(json["refreshed"], 200);
+    assert_eq!(json["rows"][0]["parts"][0]["path"], "/Users/Shared/films");
+}
+
 #[test]
 fn system_reports_the_gauges_now() {
     let dir = data_dir("system");

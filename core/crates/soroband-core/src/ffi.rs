@@ -766,6 +766,45 @@ pub extern "C" fn soroband_resource_minute_apps_json(minute: i64) -> *mut c_char
     }
 }
 
+/// Measures what takes up the disk and saves it in `data_dir` ([`crate::disk::measure`]): a few
+/// seconds of work, or minutes when it walks the whole disk, which it does only when `may_walk`.
+/// Call it in a process of its own: a whole walk lowers the process's priority for good. Returns
+/// false when it fails.
+///
+/// # Safety
+/// `data_dir` must be a valid NUL-terminated UTF-8 path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn soroband_disk_measure(data_dir: *const c_char, may_walk: bool) -> bool {
+    // SAFETY: the caller passes a valid NUL-terminated string.
+    let data_dir = PathBuf::from(unsafe { text(data_dir) });
+    match crate::disk::measure(&data_dir, may_walk) {
+        Ok(()) => true,
+        Err(error) => {
+            eprintln!("soroband: cannot measure the disk: {error}");
+            false
+        }
+    }
+}
+
+/// What takes up the disk, as last measured into `data_dir`, as JSON ([`crate::disk::summary`]).
+///
+/// The caller owns the string and frees it with [`soroband_string_free`].
+///
+/// # Safety
+/// `data_dir` must be a valid NUL-terminated UTF-8 path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn soroband_disk_json(data_dir: *const c_char) -> *mut c_char {
+    // SAFETY: the caller passes a valid NUL-terminated string.
+    let data_dir = PathBuf::from(unsafe { text(data_dir) });
+    owned_c_string(&crate::disk::summary(&data_dir).to_string())
+}
+
+/// Whether this process has Full Disk Access ([`crate::disk::full_disk_access`]).
+#[unsafe(no_mangle)]
+pub extern "C" fn soroband_full_disk_access() -> bool {
+    crate::disk::full_disk_access()
+}
+
 fn parse_resource_query(query: &str) -> Result<resource_history::Query, String> {
     let parsed = parse_query(query)?;
     let value: Value = serde_json::from_str(query).map_err(|e| format!("query: {e}"))?;
