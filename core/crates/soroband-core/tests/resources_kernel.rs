@@ -267,3 +267,10 @@ fn a_capture_replays_and_its_paths_are_made_up() {
     assert_eq!(replay.gauges(), recording.reads[0].gauges);
     assert_eq!(replay.volumes(), recording.reads[0].volumes);
 }
+
+/// The call is private: were it gone, every helper would silently count as macOS again.
+#[test]
+fn macos_says_which_process_is_responsible_for_this_one() {
+    let mut host = SystemResources::new();
+    assert!(host.responsible_pid(std::process::id()).is_some());
+}

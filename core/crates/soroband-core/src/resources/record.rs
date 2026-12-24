@@ -24,6 +24,8 @@ pub struct RecordedProcess {
     pub pid: u32,
     pub coalition: Option<u64>,
     pub path: Option<String>,
+    /// The process macOS holds responsible for it; `None` in a recording made without it.
+    pub responsible: Option<u32>,
     /// Its usage before and after the coalitions were read; empty when it could not be read.
     pub usage: Vec<ProcessUsage>,
 }
@@ -54,6 +56,7 @@ pub fn capture(host: &mut impl ResourceHost) -> RecordedRead {
             pid,
             coalition: host.coalition_of(pid),
             path: host.executable_path(pid),
+            responsible: host.responsible_pid(pid),
             usage: host.process_usage(pid).into_iter().collect(),
         })
         .collect();
@@ -122,7 +125,7 @@ pub fn anonymize(recording: &mut Recording) {
                 continue;
             }
             // A simulated OS's own files keep their path inside a made-up runtime, so a replay
-            // names them macOS & Services as the live meter does.
+            // names them as the live meter does.
             if let Some(at) = path.find(SIMULATOR_RUNTIME_ROOT) {
                 let inside = &path[at + SIMULATOR_RUNTIME_ROOT.len()..];
                 if kept(inside) {
@@ -193,6 +196,7 @@ impl Recording {
                         "pid": p.pid,
                         "coalition": p.coalition,
                         "path": p.path,
+                        "responsible": p.responsible,
                         "usage": p.usage.iter().map(usage_json).collect::<Vec<_>>(),
                     })).collect::<Vec<_>>(),
                     "gauges": gauges_json(&r.gauges),
@@ -272,6 +276,9 @@ fn read_from_json(value: &Value) -> Option<RecordedRead> {
                 pid: u32::try_from(p["pid"].as_u64()?).ok()?,
                 coalition: p["coalition"].as_u64(),
                 path: p["path"].as_str().map(str::to_owned),
+                responsible: p["responsible"]
+                    .as_u64()
+                    .and_then(|r| u32::try_from(r).ok()),
                 usage: p["usage"]
                     .as_array()?
                     .iter()
@@ -416,6 +423,10 @@ impl ResourceHost for Replay {
         self.process(pid)?.path.clone()
     }
 
+    fn responsible_pid(&mut self, pid: u32) -> Option<u32> {
+        self.process(pid)?.responsible
+    }
+
     fn gauges(&mut self) -> Gauges {
         self.read().gauges
     }
@@ -434,6 +445,7 @@ mod tests {
             pid,
             coalition: Some(1),
             path: Some(path.into()),
+            responsible: Some(pid + 1),
             usage,
         }
     }

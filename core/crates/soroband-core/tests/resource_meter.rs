@@ -26,6 +26,7 @@ fn process(pid: u32, coalition: u64, path: &str, cpu: u64, start: u64) -> Record
         pid,
         coalition: Some(coalition),
         path: Some(path.into()),
+        responsible: None,
         usage: vec![ProcessUsage {
             cpu,
             written: cpu * 10,
@@ -568,4 +569,75 @@ fn a_new_reason_to_fall_back_keeps_counting_from_the_last_read() {
     let third = meter.read(soroband_core::resources::CHECK_INTERVAL);
     assert_ne!(meter.source(), &first, "the reason changed");
     assert_eq!(cpu(&third, TOOL), 200);
+}
+
+const VM: &str = "/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/\
+                  com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/\
+                  com.apple.Virtualization.VirtualMachine";
+
+fn footprint(reading: &Reading, name: &str) -> u64 {
+    reading
+        .apps
+        .iter()
+        .find(|(a, _)| a.name == name)
+        .map_or(0, |(_, r)| r.footprint)
+}
+
+/// One read of `path` (pid 20) alone in coalition 2, with `responsible`, beside Term (pid 10).
+fn helper(path: &str, responsible: Option<u32>) -> Reading {
+    run(
+        vec![read(
+            0,
+            vec![coalition(1, 0, 0, 100), coalition(2, 0, 0, 8_000)],
+            vec![
+                process(10, 1, LEADER, 0, 0),
+                RecordedProcess {
+                    responsible,
+                    ..process(20, 2, path, 0, 0)
+                },
+            ],
+        )],
+        (1, 1),
+    )
+    .remove(0)
+}
+
+#[test]
+fn a_system_helper_is_credited_to_the_app_responsible_for_it() {
+    // Term runs a virtual machine in a coalition of its own: 100 of its own and the machine's 8000.
+    assert_eq!(footprint(&helper(VM, Some(10)), "Term"), 8_100);
+}
+
+#[test]
+fn a_system_process_nobody_else_answers_for_is_macos() {
+    // Its own responsible process, one that is gone, and a Mac that does not say.
+    for responsible in [Some(20), Some(99), None] {
+        let reading = helper("/usr/libexec/logd", responsible);
+        assert_eq!(footprint(&reading, "macOS & Services"), 8_000);
+        assert_eq!(footprint(&reading, "Term"), 100);
+    }
+}
+
+#[test]
+fn a_tool_keeps_its_own_row_whatever_app_started_it() {
+    assert_eq!(footprint(&helper(TOOL, Some(10)), "tool"), 8_000);
+}
+
+#[test]
+fn a_simulated_os_is_the_ios_simulator_and_an_app_installed_in_it_is_not() {
+    let runtime = "/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS.simruntime/Contents/\
+                   Resources/RuntimeRoot";
+    for path in [
+        format!("{runtime}/usr/libexec/backboardd"),
+        format!("{runtime}/Applications/Maps.app/Maps"),
+        "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/XPCServices/\
+         SimulatorTrampoline.xpc/Contents/MacOS/SimulatorTrampoline"
+            .to_owned(),
+    ] {
+        let reading = helper(&path, None);
+        assert_eq!(footprint(&reading, "iOS Simulator"), 8_000, "{path}");
+    }
+    let installed = "/Users/user/Library/Developer/CoreSimulator/Devices/1/data/Containers/\
+                     Bundle/Application/2/Mine.app/Mine";
+    assert_eq!(footprint(&helper(installed, None), "Mine"), 8_000);
 }

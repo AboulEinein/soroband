@@ -26,12 +26,18 @@ The first complete poll after the engine starts. Only bytes moved after it count
 A flag on a chunk of a poll reply saying more chunks follow; a poll is complete only after the last one.
 
 **App**:
-What a flow's bytes are credited to: the outermost `.app` bundle of the process, "macOS & Services", or a command-line tool.
+What a flow's bytes are credited to: the outermost `.app` bundle of the process, "macOS & Services", or a command-line tool. Resources are credited the same way, except as **Responsible app** and **iOS Simulator** say.
 _Avoid_: process (a process is credited to an app; several processes can share one)
 
 **macOS & Services**:
-The one app that groups every process from macOS's own system directories, and from the simulated OS inside an iOS Simulator runtime.
+The one app that groups the processes from macOS's own system directories. For internet bytes it also holds the simulated OS inside an iOS Simulator runtime; for resources it leaves out the helpers of a responsible app.
 _Avoid_: system, daemons
+
+**Responsible app**:
+The app macOS holds responsible for a helper in a system directory (Docker for its virtual machine, a browser for its web pages), which the helper's resources are credited to.
+
+**iOS Simulator**:
+The one app that groups the resources of the simulated OS's processes and of the programs that run it.
 
 **Command-line tool**:
 An app that is a lone executable outside any bundle or system directory, named by its file name (`curl`), or by its directory when it is installed as `<tool>/versions/1.4.3`.

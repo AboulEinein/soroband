@@ -2,8 +2,11 @@
 //!
 //! A [`ResourceMeter`] reads every resource coalition (the kernel's group of an app and the
 //! helpers it starts) and credits each coalition's growth since the last read to its app, named
-//! as the network meter names apps ([`App::from_executable`]). A coalition counts the processes
-//! that already exited, and its read needs no privilege, so apps run as root are read too.
+//! as the network meter names apps ([`App::from_executable`]), except that a helper in a system
+//! directory is credited to the app macOS holds responsible for it: Docker for its virtual
+//! machine, a browser for its web pages. A simulated OS's processes are [`SIMULATOR`]. A
+//! coalition counts the processes that already exited, and its read needs no privilege, so apps
+//! run as root are read too.
 //!
 //! A coalition holding processes of several apps (a terminal and the commands it runs) is shared.
 //! Its members outside the leader's app (the app of its lowest process id) are read with
@@ -27,7 +30,11 @@ pub mod record;
 pub mod service;
 
 use crate::meter::App;
+use crate::meter::process::SIMULATOR_RUNTIME_ROOT;
 use std::collections::{BTreeMap, HashMap};
+
+/// Name of the group for the iOS Simulator: the simulated OS's processes and what runs them.
+pub const SIMULATOR: &str = "iOS Simulator";
 
 /// Words read from a coalition: more than any layout the kernel writes.
 pub const RAW_WORDS: usize = 64;
@@ -301,6 +308,9 @@ pub trait ResourceHost {
     /// `None` for another user's process, or one that exited.
     fn process_usage(&mut self, pid: u32) -> Option<ProcessUsage>;
     fn executable_path(&mut self, pid: u32) -> Option<String>;
+    /// The process macOS holds responsible for `pid` (itself for an app), or `None` when macOS
+    /// does not say.
+    fn responsible_pid(&mut self, pid: u32) -> Option<u32>;
     fn gauges(&mut self) -> Gauges;
     fn volumes(&mut self) -> Vec<Volume>;
 }
@@ -553,22 +563,18 @@ impl<R: ResourceHost> ResourceMeter<R> {
     fn refresh(&mut self, pid: u32) -> &Known {
         let host = &mut self.host;
         let read = self.reads;
-        let app_of = |host: &mut R| {
-            host.executable_path(pid)
-                .map(|path| App::from_executable(&path))
-        };
         match self.known.entry(pid) {
             std::collections::hash_map::Entry::Occupied(entry) => {
                 let known = entry.into_mut();
                 if !known.settled && known.first_read != read {
                     known.settled = true;
-                    known.app = app_of(host);
+                    known.app = app_of(host, pid);
                 }
                 known
             }
             std::collections::hash_map::Entry::Vacant(entry) => entry.insert(Known {
                 coalition: host.coalition_of(pid),
-                app: app_of(host),
+                app: app_of(host, pid),
                 first_read: read,
                 settled: false,
             }),
@@ -762,6 +768,35 @@ impl<R: ResourceHost> ResourceMeter<R> {
         }
         (credits, next)
     }
+}
+
+/// The app `pid`'s resources are credited to (see the module's docs), or `None` when its path
+/// cannot be read.
+fn app_of(host: &mut impl ResourceHost, pid: u32) -> Option<App> {
+    let path = host.executable_path(pid)?;
+    let app = named(&path);
+    if app != App::services() {
+        return Some(app);
+    }
+    let responsible = host
+        .responsible_pid(pid)
+        .filter(|&responsible| responsible != pid)
+        .and_then(|responsible| host.executable_path(responsible))
+        .map(|path| named(&path));
+    Some(responsible.unwrap_or(app))
+}
+
+/// The app of the executable at `path`, with everything a Simulator runtime ships (its daemons and
+/// its own apps) and the programs that run it as [`SIMULATOR`]. An app installed in the simulator
+/// lives outside the runtime and keeps its own name.
+fn named(path: &str) -> App {
+    if path.contains(SIMULATOR_RUNTIME_ROOT) || path.contains("/CoreSimulator.framework/") {
+        return App {
+            id: SIMULATOR.to_owned(),
+            name: SIMULATOR.to_owned(),
+        };
+    }
+    App::from_executable(path)
 }
 
 /// What process `pid` used since the last read: its growth if it was read then (in the same
