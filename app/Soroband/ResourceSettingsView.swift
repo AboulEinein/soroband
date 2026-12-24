@@ -40,6 +40,23 @@ struct ResourceSettingsView: View {
                 }
             }
             SettingsSection(
+                title: "Warnings",
+                footer:
+                    "A macOS notification when it starts, and a line under the notch while it lasts. macOS asks once whether Soroband may send them."
+            ) {
+                SettingsCard {
+                    ForEach(Warning.Kind.allCases, id: \.self) { kind in
+                        if kind != .cpu { Divider().padding(.leading, 14) }
+                        SettingsRow(title: kind.label, detail: kind.meaning) {
+                            toggle(kind.label, ResourceSettings.warningsKey, settings.warnings.contains(kind)) {
+                                Self.warnings(settings.warnings, kind, $0)
+                            }
+                        }
+                    }
+                }
+            }
+            .disabled(!settings.metered)
+            SettingsSection(
                 title: "Minute by minute",
                 footer: "History’s Day page shows each minute, and the busiest apps in it, for the days kept."
             ) {
@@ -186,6 +203,13 @@ struct ResourceSettingsView: View {
         return settings.measuresValue
     }
 
+    /// `warnings` with `kind` turned on or off, as the core stores them.
+    static func warnings(_ warnings: [Warning.Kind], _ kind: Warning.Kind, _ on: Bool) -> String {
+        var settings = ResourceSettings()
+        settings.warnings = Warning.Kind.allCases.filter { $0 == kind ? on : warnings.contains($0) }
+        return settings.warningsValue
+    }
+
     /// The local volumes a person sees in the Finder, the start-up disk first.
     static func localVolumes() -> [(path: String, name: String)] {
         let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsLocalKey]
@@ -199,5 +223,23 @@ struct ResourceSettingsView: View {
         }
         return volumes.filter { $0.path == ResourceSettings.startupVolume }
             + volumes.filter { $0.path != ResourceSettings.startupVolume }
+    }
+}
+
+extension Warning.Kind {
+    fileprivate var label: String {
+        switch self {
+        case .cpu: "An app holding the CPU"
+        case .memory: "Memory running low"
+        case .disk: "Disk nearly full"
+        }
+    }
+
+    fileprivate var meaning: String {
+        switch self {
+        case .cpu: "2 cores or more for 10 minutes, once a day per app"
+        case .memory: "macOS runs out of memory to give"
+        case .disk: "Less than 10 GB left on the start-up disk"
+        }
     }
 }

@@ -108,6 +108,9 @@ pub struct SorobandGauges {
     pub volume_size: u64,
     /// Whether the resource read falls back to the user's own processes.
     pub fallback: bool,
+    /// Changes with the problems `soroband_resources_json` lists under `warnings`; 0 while nothing
+    /// is wrong.
+    pub warnings: u64,
 }
 
 /// The gauges while nothing is known.
@@ -120,6 +123,7 @@ const NO_GAUGES: SorobandGauges = SorobandGauges {
     volume_free: 0,
     volume_size: 0,
     fallback: false,
+    warnings: 0,
 };
 
 static GAUGES: Mutex<SorobandGauges> = Mutex::new(NO_GAUGES);
@@ -234,6 +238,8 @@ struct ResourceSettings {
     minutes_days: u32,
     /// The volume the disk gauge shows, by its mount point.
     volume: String,
+    /// The problems it warns of.
+    warnings: Vec<String>,
 }
 
 impl Default for ResourceSettings {
@@ -252,6 +258,7 @@ impl ResourceSettings {
                 .ok()
                 .and_then(|current| current.value.as_str().map(str::to_owned))
                 .unwrap_or_else(|| settings::STARTUP_VOLUME.to_owned()),
+            warnings: settings.words(settings::WARNINGS),
         }
     }
 }
@@ -523,13 +530,17 @@ pub extern "C" fn soroband_engine_on_poll(callback: Option<extern "C" fn()>) {
 /// ```json
 /// {"source": "coalitions", "reason": null, "reads": 0, "read_ms": 0, "memory_used": 0,
 ///  "memory_compressed": 0, "swap_used": 0, "pressure": 1,
-///  "top": {"cpu": {"id": "/Applications/Xcode.app", "name": "Xcode", "value": 1.5}, "memory": null}}
+///  "top": {"cpu": {"id": "/Applications/Xcode.app", "name": "Xcode", "value": 1.5}, "memory": null},
+///  "warnings": [{"kind": "disk", "since": 0, "app": null, "free": 9000000000, "notify": true}]}
 /// ```
 ///
 /// `source` is `processes` while the meter falls back to the user's own processes, with
 /// `reason` saying why; `reads` and `read_ms` count the resource reads since the engine started
 /// and the milliseconds they took. `top` is the app that used the most at the last read, macOS &
 /// Services left out, null while none did: `value` is cores' worth of CPU time, or bytes of memory.
+/// `warnings` is what is wrong now, the most urgent first (`cpu`, `memory` or `disk`): since when, the
+/// app holding the CPU or using the most memory, the start-up disk's free bytes, and whether to send
+/// a notification.
 /// `{}` until the engine's first poll.
 ///
 /// The caller owns the string and frees it with [`soroband_string_free`].
@@ -552,6 +563,15 @@ fn resources_json(resources: &ResourceService<impl crate::resources::ResourceHos
     let (reads, read_time) = resources.reads();
     let app = |app: &App, value: Value| json!({ "id": app.id, "name": app.name, "value": value });
     let top = resources.top();
+    let warnings = resources.warnings().active().iter().map(|w| {
+        json!({
+            "kind": w.kind.word(),
+            "since": w.since,
+            "app": w.app.as_ref().map(|(a, value)| app(a, json!(value))),
+            "free": w.free,
+            "notify": w.notify,
+        })
+    });
     json!({
         "source": source,
         "reason": reason,
@@ -565,6 +585,7 @@ fn resources_json(resources: &ResourceService<impl crate::resources::ResourceHos
             "cpu": top.cpu.as_ref().map(|(a, cores)| app(a, json!(cores))),
             "memory": top.memory.as_ref().map(|(a, bytes)| app(a, json!(bytes))),
         },
+        "warnings": warnings.collect::<Vec<_>>(),
     })
     .to_string()
 }
@@ -1240,6 +1261,7 @@ fn gauges(
         volume_free: volume.map_or(0, |v| v.free),
         volume_size: volume.map_or(0, |v| v.size),
         fallback: matches!(resources.source(), Source::Processes { .. }),
+        warnings: resources.warnings().revision(),
     }
 }
 
@@ -1338,9 +1360,11 @@ fn meter(interval: Duration, running: &Running) -> Result<(), service::Error> {
         }
         let resources = resources.get_or_insert_with(|| new_resources(running, &settings));
         resources.set_minutes_days(settings.minutes_days);
+        resources.set_warnings(&settings.warnings);
         outlive_database_errors(resources.poll(day::now()).map_err(service::Error::Store))?;
-        *lock(&GAUGES) = gauges(resources, &settings.volume);
+        // The gauges carry the warnings' revision, so the list it stands for is there before it.
         *lock(&RESOURCES) = resources_json(resources);
+        *lock(&GAUGES) = gauges(resources, &settings.volume);
     }
 }
 
@@ -1454,11 +1478,13 @@ mod tests {
             ResourceSettings {
                 on: true,
                 minutes_days: 7,
-                volume: "/".into()
+                volume: "/".into(),
+                warnings: vec!["cpu".into(), "memory".into(), "disk".into()],
             }
         );
         settings.set(settings::RESOURCES, "off").unwrap();
         settings.set(settings::RESOURCE_MINUTES_DAYS, "3").unwrap();
+        settings.set(settings::WARNINGS, "none").unwrap();
         settings
             .set(settings::RESOURCE_DISK_VOLUME, "/Volumes/Backup")
             .unwrap();
@@ -1467,7 +1493,8 @@ mod tests {
             ResourceSettings {
                 on: false,
                 minutes_days: 3,
-                volume: "/Volumes/Backup".into()
+                volume: "/Volumes/Backup".into(),
+                warnings: Vec::new(),
             }
         );
     }

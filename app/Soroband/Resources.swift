@@ -36,6 +36,8 @@ struct ResourceSettings: Codable, Equatable {
     var diskVolume = startupVolume
     /// Days the minute record is kept.
     var minutesDays = 7
+    /// The problems a notification is sent for.
+    var warnings = Warning.Kind.allCases
 
     static let startupVolume = "/"
 
@@ -48,6 +50,7 @@ struct ResourceSettings: Codable, Equatable {
     static let diskUnitKey = "resource_disk_unit"
     static let diskVolumeKey = "resource_disk_volume"
     static let minutesDaysKey = "resource_minutes_days"
+    static let warningsKey = "warnings"
 
     static let `default` = ResourceSettings()
 
@@ -67,6 +70,10 @@ struct ResourceSettings: Codable, Equatable {
         diskUnit = setting(Self.diskUnitKey).flatMap(Unit.init(rawValue:)) ?? diskUnit
         diskVolume = setting(Self.diskVolumeKey) ?? diskVolume
         minutesDays = setting(Self.minutesDaysKey).flatMap(Int.init) ?? minutesDays
+        if let value = setting(Self.warningsKey) {
+            warnings =
+                value == "none" ? [] : value.split(separator: ",").compactMap { Warning.Kind(rawValue: String($0)) }
+        }
     }
 
     /// The measures the views show: none while the meter is off.
@@ -78,6 +85,12 @@ struct ResourceSettings: Codable, Equatable {
     var measuresValue: String {
         measures.isEmpty
             ? "none" : ResourceMeasure.allCases.filter(measures.contains).map(\.rawValue).joined(separator: ",")
+    }
+
+    /// `warnings` as the core stores them.
+    var warningsValue: String {
+        warnings.isEmpty
+            ? "none" : Warning.Kind.allCases.filter(warnings.contains).map(\.rawValue).joined(separator: ",")
     }
 
     /// The setting `key` changed to `value`, as the menu bar process will save it.
@@ -97,13 +110,14 @@ struct ResourceSettings: Codable, Equatable {
         case Self.diskUnitKey: diskUnit.rawValue
         case Self.diskVolumeKey: diskVolume
         case Self.minutesDaysKey: String(minutesDays)
+        case Self.warningsKey: warningsValue
         default: nil
         }
     }
 
     static let keys = [
         meteredKey, measuresKey, cpuKey, memoryKey, memoryUnitKey, diskKey, diskUnitKey, diskVolumeKey,
-        minutesDaysKey,
+        minutesDaysKey, warningsKey,
     ]
 }
 
@@ -123,6 +137,8 @@ struct Gauges: Codable, Equatable {
     var volumeSize: UInt64?
     /// The resource read falls back to the user's own processes.
     var fallback = false
+    /// Changes with what is wrong (`Warnings`); 0 while nothing is.
+    var warnings: UInt64 = 0
     /// The installed memory the memory percents are of: this Mac's, or a fixture's in tests.
     var memoryTotal = Gauges.installedMemory
 

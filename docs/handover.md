@@ -15,7 +15,7 @@ The product is moving from network use to the performance of the Mac: CPU, memor
 ## Next action
 
 1. **Attribution:** rows that expand: an app into the tools it started (`node`, `java`), and "macOS & Services" into its processes.
-2. **Warnings:** M10, as macOS notifications, with a line in the island's peek while the problem lasts.
+2. **Warnings:** M10 is in review; a week of daily use then says whether they come too often.
 
 Waiting for the user: the [hand checklists](hand-checklists.md), and whether History opening in 363–416 ms with no UI process running, over M4's 300 ms, is acceptable.
 

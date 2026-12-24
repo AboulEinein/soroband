@@ -313,10 +313,14 @@ _Avoid_: bucket (a stored unit of usage)
 The optional black shape at the notch that opens as the peek. The menu bar item stays the main element. The menu bar process draws it, with AppKit.
 
 **Peek**:
-What the island shows while the pointer rests on the notch: CPU, memory and disk now, the top app for CPU and for memory, and the disk's size. Nothing else opens the island.
+What the island shows while the pointer rests on the notch: CPU, memory and disk now, the top app for CPU and for memory, and the disk's size; and one line for the most urgent warning. Nothing else opens the island.
 
 **Top app**:
 The app that used the most CPU, or holds the most memory, at the last resource read, macOS & Services left out.
+
+**Warning**:
+A problem of the Mac that lasts: memory running low, the start-up disk nearly full, or an app holding the CPU (2 cores or more in each of 10 minutes). It sends one macOS notification and ends when the problem does; the setting `warnings` picks the kinds.
+_Avoid_: alert (a macOS dialog), moment
 
 **Seamless**:
 The default island style: the shape covers the menu bar beside the notch while the peek is open.

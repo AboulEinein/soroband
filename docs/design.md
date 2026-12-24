@@ -146,8 +146,15 @@ History follows the "Warm" direction (`mockups/warm.html`), chosen from three by
 - When you use data, beside the apps: weekday × hour heatmap (Week and longer), hover a cell for its value, and one sentence naming the busiest hour and the share of usage between midnight and 7:00. Local days, hours and weekdays come from each stored hour's middle, so in a half-hour time zone an hour belongs where most of it falls.
 - Shows what has been written: up to a minute behind the popover.
 
+**Warnings** (`resources/warnings.rs`): worked out in the engine from what the resource meter reads anyway, so they add no read and no timer.
+- **Memory running low:** the kernel's critical pressure, or less than 15% of memory available, for 30 seconds; over once 20% is available again. The kernel's "warning" pressure is not one: a busy Mac that works fine can sit there for half an hour.
+- **Start-up disk nearly full:** less than 10 GB free, or a twentieth of a disk under 200 GB; over with a quarter more than that.
+- **An app holding the CPU:** 2 cores' worth or more in each of 10 minutes in a row; over at the first minute below. macOS & Services never counts.
+- Each sends one macOS notification when it starts, and none if it comes back within an hour (memory) or a day (the disk, or the same app's CPU). A click opens the popover on its gauge. macOS asks whether Soroband may send them at the first one, not at launch.
+- `cargo run --release --example warnings-replay -- <usage.sqlite>` plays a recorded minute record through the rules.
+
 **Island** (optional):
-- Rest the pointer on the notch for 0.4 s and the peek opens: CPU, memory and disk as Settings › Resources has them read, each with a bar of the used share; under CPU and memory the app using the most, under disk its size. It follows each poll while open and closes 0.4 s after the pointer leaves, or at a click. Nothing opens by itself. It is there for a Mac whose menu bar item is hidden.
+- Rest the pointer on the notch for 0.4 s and the peek opens: CPU, memory and disk as Settings › Resources has them read, each with a bar of the used share; under CPU and memory the app using the most, under disk its size; and while a warning lasts, a line saying what is wrong. It follows each poll while open and closes 0.4 s after the pointer leaves, or at a click. Nothing opens by itself. It is there for a Mac whose menu bar item is hidden.
 - One black shape hanging from the top edge: at rest it is exactly the notch; the peek grows it into a panel, and the content fades in after the shape has grown (0.14 s later, over 0.22 s, from 96% scale at the top).
 - Style setting: **Seamless** (default) covers the menu bar next to the notch while the peek is open, like other notch apps. **Keep menu bar clear** keeps the shape notch-wide inside the menu bar and widens it only below, so no menu bar item is ever covered.
 - Hover and clicks are tested against the island's outline, not its panel; the panel tracks the pointer only over the outline's bounds.

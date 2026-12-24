@@ -397,7 +397,7 @@ struct SnapshotTests {
             settings: .default, gauges: Self.gauges, set: { _, _ in }, volumes: [("/", "Macintosh HD")]
         )
         .background(Color(nsColor: .windowBackgroundColor))
-        try Snapshot.verify(view, named: "settings-resources", size: CGSize(width: 560, height: 1100))
+        try Snapshot.verify(view, named: "settings-resources", size: CGSize(width: 560, height: 1300))
     }
 
     /// October's CPU, a day per bar, from the data page's October shape.

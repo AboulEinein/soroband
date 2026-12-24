@@ -41,13 +41,19 @@ final class IslandController {
     /// After each poll: the open peek follows the numbers.
     func polled() {
         guard shown != nil, let content = content(), content != shown else { return }
-        panel?.island.replace(with: PeekView.view(content))
+        let grows = (content.problem == nil) != (shown?.problem == nil)
         shown = content
+        if grows {
+            open(content)
+        } else {
+            panel?.island.replace(with: PeekView.view(content))
+        }
     }
 
     private func content() -> PeekContent? {
         PeekContent.make(
-            settings: Usage.shared.resources, gauges: Usage.shared.gauges, top: Core.resources?.top)
+            settings: Usage.shared.resources, gauges: Usage.shared.gauges, top: Core.resources?.top,
+            warnings: Warnings.shared.current)
     }
 
     private func makePanel() {
@@ -98,11 +104,18 @@ final class IslandController {
         guard let island = panel?.island else { return }
         if state.isOpen, shown == nil, let content = content() {
             shown = content
-            island.show(.peek(island.geometry, style: settings.style), view: PeekView.view(content))
+            open(content)
         } else if !state.isOpen, shown != nil {
             shown = nil
             island.show(.rest(island.geometry), view: nil)
         }
+    }
+
+    private func open(_ content: PeekContent) {
+        guard let island = panel?.island else { return }
+        island.show(
+            .peek(island.geometry, style: settings.style, hasProblem: content.problem != nil),
+            view: PeekView.view(content))
     }
 
     // MARK: Debug
@@ -115,6 +128,8 @@ final class IslandController {
         let showing: String
         /// The open peek's columns as they read: "Memory used 21.4 GB, Docker 9.1 GB".
         let readings: [String]
+        /// The open peek's line about a problem.
+        let problem: String?
         /// The island's panel's window number; its frame is in `windows`.
         let panel: Int?
     }
@@ -132,7 +147,7 @@ final class IslandController {
                     }
                 return "\(reading.gauge.title) \(reading.gauge.value)" + detail
             } ?? [],
-            panel: panel?.windowNumber)
+            problem: shown?.problem, panel: panel?.windowNumber)
     }
 
     /// `soroband-debug://hover-island`: the pointer at `point` on the island (in its

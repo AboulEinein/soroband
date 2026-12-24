@@ -69,6 +69,7 @@ final class Usage {
             registryRereads -= 1
             reloadRegistry()
         }
+        Warnings.shared.polled(revision: gauges.warnings)
         onChange?()
         IslandController.shared.polled()
     }

@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the peek shows: each resource's gauge now, and under it the app that used the most CPU or
-/// memory at the engine's last resource read, which can be a minute old, or the disk's size.
+/// memory at the engine's last resource read, which can be a minute old, or the disk's size; and a
+/// line saying what is wrong with the Mac, while something is.
 struct PeekContent: Equatable {
     enum Detail: Equatable {
         /// An app, and what it uses: "12%", "9.1 GB".
@@ -17,10 +18,13 @@ struct PeekContent: Equatable {
 
     /// CPU, memory and disk, less those Settings › Resources turns off.
     var readings: [Reading]
+    /// "Memory is running low": the most urgent problem.
+    var problem: String?
 
     /// Nil with nothing to show: the resource meter, or each of the three resources, is off.
     static func make(
-        settings: ResourceSettings, gauges: Gauges, top: Core.TopApps?, cores: Int = Gauges.cores
+        settings: ResourceSettings, gauges: Gauges, top: Core.TopApps?, warnings: [Warning] = [],
+        cores: Int = Gauges.cores
     ) -> PeekContent? {
         func app(_ app: Core.TopApps.App?, _ value: (Double) -> String) -> Detail? {
             app.map { .app(id: $0.id, name: $0.name, value: value($0.value)) }
@@ -39,7 +43,7 @@ struct PeekContent: Equatable {
                 }
             return Reading(gauge: gauge, detail: detail)
         }
-        return readings.isEmpty ? nil : PeekContent(readings: readings)
+        return readings.isEmpty ? nil : PeekContent(readings: readings, problem: warnings.first?.title)
     }
 }
 

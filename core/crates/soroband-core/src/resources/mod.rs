@@ -28,6 +28,7 @@ pub mod kernel;
 pub mod ledger;
 pub mod record;
 pub mod service;
+pub mod warnings;
 
 use crate::meter::App;
 use crate::meter::process::SIMULATOR_RUNTIME_ROOT;
