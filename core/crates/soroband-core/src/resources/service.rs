@@ -1,12 +1,14 @@
 //! The resource meter in the engine's loop: the gauges at every poll, a resource read when one is
-//! due ([`super::read_due`]), each local volume's free space once a minute, and a write to the
-//! store once a minute and when the engine stops.
+//! due ([`super::read_due`]), each local volume's free space once a minute, what these say is wrong
+//! ([`super::warnings`]), and a write to the store once a minute and when the engine stops.
 
 use super::ledger::ResourceLedger;
+use super::warnings::Warnings;
 use super::{AppResources, Gauges, Reading, ResourceHost, ResourceMeter, Source, Volume, read_due};
 use crate::meter::App;
 use crate::meter::process::SERVICES;
 use crate::service::WRITE_INTERVAL;
+use crate::settings::STARTUP_VOLUME;
 use crate::store::{self, DAY, Store};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -58,6 +60,7 @@ pub struct ResourceService<R: ResourceHost> {
     /// The local volumes as last read.
     volumes: Vec<Volume>,
     top: TopApps,
+    warnings: Warnings,
     last_read: Option<i64>,
     last_volumes: Option<i64>,
     last_write: i64,
@@ -84,6 +87,7 @@ impl<R: ResourceHost> ResourceService<R> {
             busy: None,
             volumes: Vec::new(),
             top: TopApps::default(),
+            warnings: Warnings::default(),
             last_read: None,
             last_volumes: None,
             last_write: now,
@@ -102,12 +106,23 @@ impl<R: ResourceHost> ResourceService<R> {
         self.gauges = None;
         self.busy = None;
         self.top = TopApps::default();
+        self.warnings.restart();
         self.last_read = None;
         self.last_volumes = None;
     }
 
     pub fn set_minutes_days(&mut self, days: u32) {
         self.minutes_days = days;
+    }
+
+    /// Warns only of the problems in `words` ([`crate::settings::WARNINGS`]).
+    pub fn set_warnings(&mut self, words: &[String]) {
+        self.warnings.watch(words);
+    }
+
+    #[must_use]
+    pub fn warnings(&self) -> &Warnings {
+        &self.warnings
     }
 
     #[must_use]
@@ -163,6 +178,8 @@ impl<R: ResourceHost> ResourceService<R> {
             self.last_volumes = Some(now);
             self.volumes = self.meter.host_mut().volumes();
             self.ledger.volumes(self.volumes.clone(), now);
+            let startup = self.volumes.iter().find(|v| v.path == STARTUP_VOLUME);
+            self.warnings.disk(startup, now);
         }
         if read_due(now, self.last_read, busy, &gauges) {
             self.last_read = Some(now);
@@ -174,8 +191,10 @@ impl<R: ResourceHost> ResourceService<R> {
             if !reading.apps.is_empty() {
                 self.top = TopApps::of(&reading);
             }
+            self.warnings.cpu(&reading, now);
             self.ledger.book(&reading, now);
         }
+        self.warnings.memory(&gauges, self.top.memory.as_ref(), now);
         if now - self.last_write >= WRITE_INTERVAL {
             self.write(now, false)?;
         }
@@ -211,7 +230,7 @@ impl<R: ResourceHost> ResourceService<R> {
 mod tests {
     use super::*;
     use crate::resources::Counters;
-    use crate::resources::record::{RecordedRead, Recording, Replay};
+    use crate::resources::record::{RecordedProcess, RecordedRead, Recording, Replay};
 
     fn read(time: u64, pressure: u8, free: u64) -> RecordedRead {
         RecordedRead {
@@ -361,6 +380,68 @@ mod tests {
         );
         reading.apps = vec![(app("Idle"), used(0, 0))];
         assert_eq!(TopApps::of(&reading), TopApps::default());
+    }
+
+    /// A scripted load, read as the engine reads it: an app holding three cores, memory running
+    /// out and the disk filling up each raise their warning; the quiet minutes before raise none.
+    #[test]
+    fn each_warning_comes_from_what_a_poll_reads() {
+        use crate::resources::warnings::Kind;
+        use crate::resources::{LAYOUT, RAW_WORDS};
+        const MINUTE: u64 = 60_000_000_000;
+        let path = crate::store::tests::temp_db("resource-warnings");
+        let store = Arc::new(Mutex::new(Store::open(&path).unwrap()));
+        let read = |minute: u64| {
+            let busy = minute.saturating_sub(5);
+            let mut raw = [0; RAW_WORDS];
+            raw[LAYOUT.cpu] = 3 * MINUTE * busy + 1;
+            RecordedRead {
+                time: minute * MINUTE,
+                coalitions: Some(vec![(7, raw)]),
+                processes: vec![RecordedProcess {
+                    pid: 70,
+                    coalition: Some(7),
+                    path: Some("/Applications/Load.app/Contents/MacOS/Load".into()),
+                    responsible: None,
+                    usage: Vec::new(),
+                }],
+                gauges: Gauges {
+                    pressure: Some(if minute < 20 { 1 } else { 4 }),
+                    ..Gauges::default()
+                },
+                volumes: vec![Volume {
+                    path: "/".into(),
+                    free: if minute < 25 {
+                        100_000_000_000
+                    } else {
+                        1_000_000_000
+                    },
+                    size: 500_000_000_000,
+                }],
+            }
+        };
+        let meter = ResourceMeter::trusting(Replay::new(Recording {
+            timebase: (1, 1),
+            reads: (0..30).map(read).collect(),
+        }));
+        let mut service = ResourceService::new(meter, store, 7, 0);
+        let mut raised: Vec<(Kind, i64)> = Vec::new();
+        for minute in 0..30 {
+            service.poll(minute * 60).unwrap();
+            for warning in service.warnings().active() {
+                if !raised.iter().any(|(kind, _)| *kind == warning.kind) {
+                    raised.push((warning.kind, minute));
+                }
+            }
+        }
+        // Read 6 is the first with a busy minute behind it, so 15 the tenth. A poll sees the gauges
+        // and volumes of the read before it.
+        assert_eq!(
+            raised,
+            [(Kind::Cpu, 15), (Kind::Memory, 22), (Kind::Disk, 26)]
+        );
+        service.set_warnings(&["memory".into()]);
+        assert_eq!(service.warnings().active().len(), 1);
     }
 
     /// A service kept through a stop restarts with a fresh meter: its unwritten minute is still

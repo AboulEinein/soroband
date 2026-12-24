@@ -32,6 +32,11 @@ The user runs these, on a build of `main` (`scripts/install.sh`, or `scripts/ver
 7. **The item moves.** With the popover open, change the menu bar item's width (Settings › Menu Bar, add a reading) or plug in or unplug a display: the popover stays under the item. On a Mac with several displays, click the item on each display: the popover opens on that display.
 8. **It goes away.** Close every window: after the linger (`ui_linger`, an hour unless set) the `--ui` process is gone; with `ui_linger` set to `always` (`soroband config set ui_linger always`, or `core/target/debug/soroband` for a Debug build) it stays. Quit Soroband with the popover's power button: both processes are gone.
 
+## M10 hand checklist
+
+1. **The first warning.** In Terminal, run `yes > /dev/null` three times in the background (`yes > /dev/null & yes > /dev/null & yes > /dev/null &`) and wait 11 minutes. macOS asks whether Soroband may send notifications; allow it, and the warning about the CPU shows. Click it: the popover opens on CPU. With the island on, rest the pointer on the notch: the peek has a line about it. End them with `kill %1 %2 %3`: within 2 minutes the line is gone.
+2. **Turned off.** Turn "An app holding the CPU" off in Settings › Resources and repeat: nothing shows.
+
 ## M4 hand checklist
 
 1. **History from the popover.** Click the menu bar item, then History: the History window opens in front, on today's page of the gauge picked, and takes the keyboard (agents can only open it in the background).

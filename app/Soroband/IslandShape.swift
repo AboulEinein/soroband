@@ -40,11 +40,12 @@ struct IslandMetrics: Equatable {
             width: geometry.notchWidth, height: geometry.menuBarHeight, radius: 9, bandWidth: geometry.notchWidth)
     }
 
-    /// The peek open.
-    static func peek(_ geometry: IslandGeometry, style: IslandSettings.Style) -> IslandMetrics {
+    /// The peek open, with room for a line about a problem while there is one.
+    static func peek(_ geometry: IslandGeometry, style: IslandSettings.Style, hasProblem: Bool = false) -> IslandMetrics
+    {
         let width: CGFloat = 450
         return IslandMetrics(
-            width: width, height: geometry.menuBarHeight + 94, radius: 26,
+            width: width, height: geometry.menuBarHeight + (hasProblem ? 120 : 94), radius: 26,
             bandWidth: style == .seamless ? width : geometry.notchWidth)
     }
 }

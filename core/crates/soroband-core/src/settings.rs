@@ -47,6 +47,10 @@ pub const RESOURCE_DISK_VOLUME: &str = "resource_disk_volume";
 /// The start-up disk's mount point, the disk reading's volume by default and whenever the one set
 /// is not mounted.
 pub const STARTUP_VOLUME: &str = "/";
+/// Key of the problems Soroband warns of.
+pub const WARNINGS: &str = "warnings";
+/// The values of [`WARNINGS`].
+pub const WARNING_OPTIONS: &[&str] = &["cpu", "memory", "disk"];
 /// Key of whose usage the menu bar item counts: the current network's or every network's.
 pub const MENU_BAR_SCOPE: &str = "menu_bar_scope";
 /// The values of [`MENU_BAR_SCOPE`].
@@ -249,6 +253,17 @@ pub const SCHEMA: &[Setting] = &[
         description: "The volume the disk reading shows, by its mount point (/ for the start-up \
                       disk, /Volumes/<name> for another). While it is not mounted, the start-up \
                       disk is shown.",
+    },
+    Setting {
+        key: WARNINGS,
+        kind: Kind::List {
+            options: WARNING_OPTIONS,
+            max: 3,
+            default: "cpu,memory,disk",
+        },
+        description: "The problems Soroband sends a notification for, separated by commas: cpu (an \
+                      app holding 2 cores or more for 10 minutes), memory (running low), disk (the \
+                      start-up disk nearly full); none for none.",
     },
     Setting {
         key: MENU_BAR_SCOPE,

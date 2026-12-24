@@ -1,7 +1,8 @@
 import AppKit
 
 /// The peek's content in AppKit, so the menu bar process stays free of SwiftUI: a column per
-/// resource with its gauge, a bar of the used share, and what uses the most of it.
+/// resource with its gauge, a bar of the used share, and what uses the most of it, and under them
+/// what is wrong, while something is.
 @MainActor
 enum PeekView {
     static func view(_ content: PeekContent) -> NSView {
@@ -17,6 +18,21 @@ enum PeekView {
             columns.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
             columns.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
         ])
+        if let problem = content.problem {
+            let sign = NSImageView(
+                image: NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Warning")
+                    ?? NSImage())
+            sign.symbolConfiguration = .init(pointSize: 11, weight: .regular)
+            sign.contentTintColor = .systemYellow
+            let line = stack([sign, label(problem, size: 12, weight: .medium)], spacing: 6)
+            line.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(line)
+            NSLayoutConstraint.activate([
+                line.leadingAnchor.constraint(equalTo: columns.leadingAnchor),
+                line.trailingAnchor.constraint(lessThanOrEqualTo: columns.trailingAnchor),
+                line.topAnchor.constraint(equalTo: columns.bottomAnchor, constant: 10),
+            ])
+        }
         return view
     }
 

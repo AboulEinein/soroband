@@ -144,9 +144,11 @@ enum Core {
         /// `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical.
         let pressure: Int?
         let top: TopApps?
+        /// What is wrong with the Mac now, the most urgent first.
+        let warnings: [Warning]?
 
         enum CodingKeys: String, CodingKey {
-            case source, reason, pressure, reads, top
+            case source, reason, pressure, reads, top, warnings
             case readMs = "read_ms"
             case memoryUsed = "memory_used"
             case memoryCompressed = "memory_compressed"
@@ -403,5 +405,6 @@ extension Gauges {
         volumeFree = gauges.volume_size > 0 ? gauges.volume_free : nil
         volumeSize = gauges.volume_size > 0 ? gauges.volume_size : nil
         fallback = gauges.fallback
+        warnings = gauges.warnings
     }
 }
