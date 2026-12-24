@@ -354,13 +354,11 @@ fn is_protected(path: &str) -> bool {
 /// permission to see. The table never holds one, because any of the user's processes can read
 /// the table: such a folder is only part of the protected folder it is in.
 pub(super) fn names_protected(path: &str) -> bool {
-    in_home(path).is_some_and(|inside| {
-        parents(inside).any(|holder| {
-            if BY_APP.contains(&holder) {
-                return inside[holder.len() + 1..].contains('/');
-            }
-            ASKS.contains(&holder) || CLOSED.contains(&holder)
-        })
+    parents(path).any(|holder| {
+        if in_home(holder).is_some_and(|holder| BY_APP.contains(&holder)) {
+            return path[holder.len() + 1..].contains('/');
+        }
+        is_protected(holder)
     })
 }
 
