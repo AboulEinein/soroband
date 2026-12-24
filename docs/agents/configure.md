@@ -45,6 +45,7 @@ soroband apps --network Home --json    # today's apps on one network (by id, or 
 soroband apps --json                   # today's apps on all networks
 soroband system --json                 # CPU busy share, memory, swap, pressure and each volume's free space now
 soroband top --by cpu --for 5 --json   # the busiest apps over the next 5 s (1–60), by cpu, memory, disk or energy
+soroband disk --json                   # what takes up the start-up disk, by app and folder, as last measured; --measure brings it up to date first (about 10 minutes the first time)
 soroband apps --by memory --json       # today's apps by CPU, memory, disk or energy, as the app stored them
 soroband apps --by cpu --from 2026-11-01 --to 2026-11-07 --json   # the same over local dates
 ```

@@ -125,6 +125,16 @@ A system gauge as a view shows it now, read as the Show setting says: in the pop
 How each resource reads, one setting per resource for every view: CPU as a percent or in cores; memory as used, free or pressure, as an amount or a percent; disk as used or free on a picked volume, as an amount or a percent (`resource_cpu`, `resource_memory`, `resource_memory_unit`, `resource_disk`, `resource_disk_unit`, `resource_disk_volume`).
 _Avoid_: display mode, format
 
+**Whole walk**:
+One measuring of every folder on the start-up disk, at background priority, that fills the disk table. The first runs when the user asks for the disk list; later ones when refreshes no longer explain how the used space moved.
+_Avoid_: scan, index
+
+**Refresh** (of the disk table):
+Measuring again only the folders with the most space per file, within a budget of files.
+
+**Disk table**:
+The folders of 50 MB or more with their sizes, as last measured (`disk.tsv`).
+
 ## Networks
 
 **Network**:

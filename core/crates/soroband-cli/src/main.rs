@@ -4,6 +4,7 @@ mod config;
 mod data;
 #[cfg(debug_assertions)]
 mod debug;
+mod disk;
 mod live;
 mod resources;
 mod text;
@@ -21,6 +22,7 @@ Commands:
                        disk and energy over a range (see soroband apps --help)
   system               CPU, memory and disk space now (see soroband system --help)
   top                  The busiest apps now, by CPU, memory, disk or energy (see soroband top --help)
+  disk                 What takes up the disk, by app and folder (see soroband disk --help)
   config               List, read and change settings (see soroband config --help)
   live                 Internet bytes per app, live (see soroband live --help)
   update               Install the newest release (see soroband update --help)
@@ -66,6 +68,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         ["top", rest @ ..] => resources::top(rest),
+        ["disk", "--help" | "-h"] => {
+            println!("{}", disk::USAGE);
+            ExitCode::SUCCESS
+        }
+        ["disk", rest @ ..] => disk::run(rest),
         ["config", "--help" | "-h"] | ["config"] => {
             println!("{}", config::USAGE);
             ExitCode::SUCCESS

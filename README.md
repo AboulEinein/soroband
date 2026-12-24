@@ -95,6 +95,7 @@ soroband apps --network Home             # today's apps on one network
 soroband live                            # internet bytes per app, as they happen
 soroband top                             # the apps using the most CPU now; --by memory|disk|energy
 soroband apps --by memory                # today's apps by memory; also cpu, disk, energy, --from, --to
+soroband disk                            # what takes up the disk, by app and folder
 soroband system                          # CPU, memory, swap and free space now
 soroband config list                     # every setting with its value and description
 soroband config set reset_hour 4         # the daily counter starts at 04:00

@@ -4,6 +4,7 @@
 
 pub mod check;
 pub mod day;
+pub mod disk;
 pub mod ffi;
 pub mod history;
 pub mod ledger;
