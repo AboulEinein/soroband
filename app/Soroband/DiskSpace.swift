@@ -62,6 +62,12 @@ enum DiskMeasuring {
 
     static var isRunning: Bool { process?.isRunning == true }
 
+    /// The last measuring started here ended without a table.
+    static var hasFailed: Bool {
+        guard let process, !process.isRunning else { return false }
+        return process.terminationStatus != 0
+    }
+
     /// Starts measuring, unless it runs. `mayWalk` allows the minutes of a whole walk; without it
     /// only a refresh runs.
     static func start(mayWalk: Bool) {
@@ -96,10 +102,11 @@ enum DiskMeasuring {
         }
     }
 
-    /// Whether `space` should be measured again now that someone looks at it.
-    nonisolated static func isDue(_ space: DiskSpace, canReadAll: Bool, now: Date = .now) -> Bool {
+    /// Whether `space` should be measured again now that someone looks at it. Access given or taken
+    /// since matters only to a whole walk.
+    nonisolated static func isDue(_ space: DiskSpace, canReadAll: Bool, mayWalk: Bool, now: Date = .now) -> Bool {
         guard space.measured, !space.measuring else { return false }
-        return canReadAll != space.fullAccess
+        return mayWalk && canReadAll != space.fullAccess
             || now.timeIntervalSince1970 - TimeInterval(space.refreshed ?? 0) > fresh
     }
 

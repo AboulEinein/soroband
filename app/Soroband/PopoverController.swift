@@ -270,6 +270,7 @@ private struct LivePopover: View {
     @State private var minutes: MinuteRecord?
     @State private var disk: DiskSpace?
     @State private var canReadAll = false
+    @State private var diskFailed = false
     /// Opens History on today's page of a resource; on the data page when nil.
     let openHistory: (ResourceMeasure?) -> Void
     let openNetwork: () -> Void
@@ -279,7 +280,7 @@ private struct LivePopover: View {
     var body: some View {
         let resources = PopoverResources.make(
             settings: usage.resources, gauges: usage.gauges, selection: selection, reading: reading, today: today,
-            minutes: minutes, disk: disk, canReadAll: canReadAll)
+            minutes: minutes, disk: disk, canReadAll: canReadAll, diskFailed: diskFailed)
         let list = resources.gauges.isEmpty ? nil : resources.selection.list
         let minute = Int(Date.now.timeIntervalSince1970 / 60)
         PopoverView(
@@ -350,15 +351,19 @@ private struct LivePopover: View {
         var asked = false
         while !Task.isCancelled {
             canReadAll = Core.hasFullDiskAccess
-            let isRunning = DiskMeasuring.isRunning
+            var isRunning = DiskMeasuring.isRunning
+            diskFailed = DiskMeasuring.hasFailed
             // Read once more after it ended, for what it wrote last.
             if isRunning || wasRunning || disk?.measuring == true {
                 let answer = await BlockingWork.run { Core.diskSpace() }
                 if Task.isCancelled { return }
                 if let answer { disk = answer }
-                if !asked, let answer, DiskMeasuring.isDue(answer, canReadAll: canReadAll) {
+                let mayWalk = DiskMeasuring.isOnCharger
+                if !asked, let answer, DiskMeasuring.isDue(answer, canReadAll: canReadAll, mayWalk: mayWalk) {
                     asked = true
-                    DiskMeasuring.start(mayWalk: DiskMeasuring.isOnCharger)
+                    DiskMeasuring.start(mayWalk: mayWalk)
+                    // A refresh can end before the next look.
+                    isRunning = true
                 }
             }
             wasRunning = isRunning

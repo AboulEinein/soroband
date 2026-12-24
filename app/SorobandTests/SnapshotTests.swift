@@ -82,7 +82,7 @@ struct SnapshotTests {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    static func disk(measured: Bool = true, measuring: Bool = false, refreshed: Date? = .now) -> DiskSpace {
+    static func disk(measured: Bool = true, measuring: Bool = false, refreshed: Date? = .now - 200) -> DiskSpace {
         func row(
             _ id: String, _ name: String, _ kind: DiskSpace.Row.Kind, _ gigabytes: UInt64,
             _ parts: [DiskSpace.Part] = []
@@ -378,7 +378,7 @@ struct SnapshotTests {
         let minute: UInt64 = 60_000_000_000
         let named: [(String, String, UInt64)] = [
             ("/Applications/Xcode.app", "Xcode", 72), ("/Applications/Safari.app", "Safari", 38),
-            ("macos", "macOS & Services", 31), ("/Applications/zoom.us.app", "Zoom", 24),
+            ("macOS & Services", "macOS & Services", 31), ("/Applications/zoom.us.app", "Zoom", 24),
             ("/Applications/Claude.app", "Claude", 9),
         ]
         let others = (1...41).map { ("process:/usr/bin/tool\($0)", "tool\($0)", UInt64(1)) }

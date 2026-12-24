@@ -143,23 +143,56 @@ struct PopoverResourcesTests {
     @Test func theFirstWalkWaitsForTheUserAndThenShowsItsProgress() {
         let selection = PopoverSelection(measure: .disk)
         #expect(make(selection).space == nil, "not read yet")
-        #expect(make(selection, disk: disk(measured: false)).space == .setup(fullAccess: false))
-        #expect(make(selection, disk: disk(measured: false), canReadAll: true).space == .setup(fullAccess: true))
+        #expect(make(selection, disk: disk(measured: false)).space == .setup(fullAccess: false, failed: false))
+        #expect(
+            make(selection, disk: disk(measured: false), canReadAll: true).space
+                == .setup(fullAccess: true, failed: false))
         #expect(make(selection, disk: disk(measured: false, measuring: true)).space == .progress(found: 5, used: 9))
         #expect(
             make(selection, disk: disk(measured: true, measuring: true)).space
-                == .measured(at: Date(timeIntervalSince1970: 100), fullAccess: false, updating: true))
+                == .measured(at: Date(timeIntervalSince1970: 100), access: .missing, updating: true))
+        // Access given after the list was measured: it does not count the folders yet.
+        #expect(
+            make(selection, disk: disk(measured: true), canReadAll: true).space
+                == .measured(at: Date(timeIntervalSince1970: 100), access: .given, updating: false))
+    }
+
+    /// What macOS itself uses stands under the list: it is no app anyone can quit, and as the
+    /// largest row it would shrink every app's bar.
+    @Test func macOSItselfIsNoRow() {
+        var reading = reading
+        reading.apps.append(
+            .init(
+                id: "macOS & Services", name: "macOS & Services",
+                sum: ResourceSum(cpu: 12_000_000_000, footprint: 6 << 30)))
+        let cpu = make(reading: reading)
+        #expect(cpu.rows.map(\.title) == ["Xcode", "Safari"])
+        #expect(cpu.system == "60%")
+        #expect(cpu.scale == 10_000_000_000)
+        #expect(make(.init(measure: .memory), reading: reading).system == "6.0 GB")
+        #expect(make(.init(measure: .disk, activity: true), reading: reading).system == nil, "it used none")
+    }
+
+    /// The gauge can show another volume, but only the start-up disk is measured.
+    @Test func theSpaceListSaysWhoseItIsWhenTheGaugeShowsAnotherVolume() {
+        var settings = ResourceSettings()
+        #expect(!make(.init(measure: .disk), settings: settings, disk: disk(measured: true)).isOtherVolume)
+        settings.diskVolume = "/Volumes/Backup"
+        #expect(make(.init(measure: .disk), settings: settings, disk: disk(measured: true)).isOtherVolume)
+        #expect(!make(settings: settings, reading: reading).isOtherVolume)
     }
 
     @Test func theDiskIsMeasuredAgainWhenItsListIsOldOrTheAccessChanged() {
-        let due = { (space: DiskSpace, canReadAll: Bool, after: Double) in
-            DiskMeasuring.isDue(space, canReadAll: canReadAll, now: Date(timeIntervalSince1970: 100 + after))
+        let due = { (space: DiskSpace, canReadAll: Bool, after: Double, mayWalk: Bool) in
+            DiskMeasuring.isDue(
+                space, canReadAll: canReadAll, mayWalk: mayWalk, now: Date(timeIntervalSince1970: 100 + after))
         }
-        #expect(!due(disk(measured: true), false, 60))
-        #expect(due(disk(measured: true), false, 601))
-        #expect(due(disk(measured: true), true, 60), "Full Disk Access was given")
-        #expect(!due(disk(measured: true, measuring: true), false, 601))
-        #expect(!due(disk(measured: false), false, 601), "the first walk is the user's to start")
+        #expect(!due(disk(measured: true), false, 60, true))
+        #expect(due(disk(measured: true), false, 601, false))
+        #expect(due(disk(measured: true), true, 60, true), "Full Disk Access was given")
+        #expect(!due(disk(measured: true), true, 60, false), "on battery a refresh would change nothing")
+        #expect(!due(disk(measured: true, measuring: true), false, 601, true))
+        #expect(!due(disk(measured: false), false, 601, true), "the first walk is the user's to start")
     }
 
     @Test func theCoresAnswersDecode() throws {

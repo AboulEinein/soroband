@@ -202,7 +202,12 @@ pub(super) fn rows_for(table: &Table, home: &str, bundles: &[Bundle], system: &[
     if table.complete && table.used > table.found {
         rows.push(Row {
             id: Kind::Unseen.name().to_owned(),
-            name: "Snapshots and unreadable".to_owned(),
+            name: if table.full_access {
+                "Snapshots and unreadable"
+            } else {
+                "Snapshots and protected folders"
+            }
+            .to_owned(),
             kind: Kind::Unseen,
             bytes: table.used - table.found,
             parts: Vec::new(),

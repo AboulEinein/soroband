@@ -47,10 +47,18 @@ struct PopoverResources: Equatable {
     /// What stands around the disk's space list.
     enum Space: Equatable {
         /// Never measured: the first walk waits for the user.
-        case setup(fullAccess: Bool)
+        case setup(fullAccess: Bool, failed: Bool)
         /// The first walk is under way, `found` bytes of `used` so far.
         case progress(found: UInt64, used: UInt64)
-        case measured(at: Date, fullAccess: Bool, updating: Bool)
+        case measured(at: Date, access: Access, updating: Bool)
+    }
+
+    /// Whether the protected folders are in the disk's list.
+    enum Access: Equatable {
+        case counted
+        /// Soroband may read them now, but the list was measured before.
+        case given
+        case missing
     }
 
     /// The gauges of the shown resources: CPU, memory and disk, in that order.
@@ -58,8 +66,13 @@ struct PopoverResources: Equatable {
     /// The selection shown: its measure is one with a gauge.
     var selection: PopoverSelection
     var rows: [Row]
+    /// What macOS itself uses, as its text; nil when none, or for the disk's space. It is no row:
+    /// it is many processes, and nobody can quit it.
+    var system: String?
     /// Nil unless the list is the disk's space and has been read.
     var space: Space?
+    /// The space listed is the start-up disk's while the gauge shows another volume.
+    var isOtherVolume = false
     /// The resource read falls back to the user's own processes, now or in some of today's hours.
     var fallback: Bool
     /// The list has been read.
@@ -76,7 +89,7 @@ struct PopoverResources: Equatable {
     static func make(
         settings: ResourceSettings, gauges: Gauges, selection: PopoverSelection, reading: ResourceNow? = nil,
         today: ResourceHistoryData? = nil, minutes: MinuteRecord? = nil, disk: DiskSpace? = nil,
-        canReadAll: Bool = false, cores: Int = Gauges.cores, now: Date = .now
+        canReadAll: Bool = false, diskFailed: Bool = false, cores: Int = Gauges.cores, now: Date = .now
     ) -> PopoverResources {
         let shown = settings.shown.filter { $0 != .energy }
         var selection = selection
@@ -100,18 +113,19 @@ struct PopoverResources: Equatable {
             guard let reading, measure == .memory || reading.seconds > 0 else { break }
             content.loaded = true
             content.fallback = content.fallback || reading.fallback
-            content.rows = rows(reading.apps, by: measure) {
+            content.list(reading.apps, by: measure) {
                 used($0, measure: measure, settings: settings, seconds: reading.seconds, cores: cores)
             }
         case .today:
             guard let today else { break }
             content.loaded = true
             content.fallback = content.fallback || today.total.fallback
-            content.rows = rows(today.apps, by: measure) {
+            content.list(today.apps, by: measure) {
                 measure == .memory ? Format.appMemory($0) : Format.resource($0, measure: measure)
             }
         case .space:
             content.fallback = false
+            content.isOtherVolume = settings.diskVolume != ResourceSettings.startupVolume
             guard let disk else { break }
             content.loaded = true
             content.rows = disk.rows.prefix(mostRows).map {
@@ -123,11 +137,11 @@ struct PopoverResources: Equatable {
                 if disk.measured {
                     .measured(
                         at: Date(timeIntervalSince1970: TimeInterval(disk.refreshed ?? 0)),
-                        fullAccess: disk.fullAccess || canReadAll, updating: disk.measuring)
+                        access: disk.fullAccess ? .counted : canReadAll ? .given : .missing, updating: disk.measuring)
                 } else if disk.measuring {
                     .progress(found: disk.found, used: disk.used)
                 } else {
-                    .setup(fullAccess: canReadAll)
+                    .setup(fullAccess: canReadAll, failed: diskFailed)
                 }
         }
         return content
@@ -136,13 +150,15 @@ struct PopoverResources: Equatable {
     /// The value that fills a bar: the first row's.
     var scale: UInt64 { max(rows.first?.value ?? 0, 1) }
 
-    private static func rows(
+    private mutating func list(
         _ apps: [ResourceHistoryData.App], by measure: ResourceMeasure, text: (UInt64) -> String
-    ) -> [Row] {
+    ) {
+        system = apps.first { $0.id == PopoverContent.services }.map { $0.sum.value(measure) }
+            .flatMap { $0 > 0 ? text($0) : nil }
         // Sorted here too: the answer on screen may still be the last measure's while the next is read.
-        apps.filter { $0.sum.value(measure) > 0 }
+        rows = apps.filter { $0.sum.value(measure) > 0 && $0.id != PopoverContent.services }
             .sorted { ($0.sum.value(measure), $1.name) > ($1.sum.value(measure), $0.name) }
-            .prefix(mostRows)
+            .prefix(Self.mostRows)
             .map {
                 Row(
                     id: $0.id, title: $0.name, icon: PopoverContent.icon(forApp: $0.id),

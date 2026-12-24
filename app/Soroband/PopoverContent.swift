@@ -69,6 +69,9 @@ struct PopoverContent: Equatable {
         }
     }
 
+    /// The core's name for the processes of macOS itself, as one app.
+    static let services = "macOS & Services"
+
     /// The core names apps by bundle path, executable path, "macOS & Services",
     /// "iOS Simulator", or `process:<name>` when the path is unknown.
     static func icon(forApp id: String) -> Icon {

@@ -66,6 +66,9 @@ struct PopoverView: View {
                     .system(size: 13, weight: .semibold))
             }
             Spacer()
+            if resources.isOtherVolume {
+                Text("Start-up disk").font(.caption).foregroundStyle(.secondary)
+            }
             if resources.selection.list != .space {
                 Picker("When", selection: $selection.today) {
                     Text("Now").tag(false)
@@ -78,8 +81,8 @@ struct PopoverView: View {
     }
 
     @ViewBuilder private var list: some View {
-        if case .setup(let fullAccess) = resources.space {
-            DiskSetup(fullAccess: fullAccess, measure: measureDisk, openSettings: openFullDiskAccess)
+        if case .setup(let fullAccess, let failed) = resources.space {
+            DiskSetup(fullAccess: fullAccess, failed: failed, measure: measureDisk, openSettings: openFullDiskAccess)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 if resources.rows.isEmpty {
@@ -103,10 +106,13 @@ struct PopoverView: View {
                     // Each list starts at its top.
                     .id(resources.selection)
                 }
+                if let system = resources.system { SystemLine(text: system) }
                 switch resources.space {
                 case .progress(let found, let used): DiskProgress(found: found, used: used)
-                case .measured(let at, let fullAccess, let updating):
-                    DiskAge(at: at, fullAccess: fullAccess, updating: updating, openSettings: openFullDiskAccess)
+                case .measured(let at, let access, let updating):
+                    DiskAge(
+                        at: at, access: access, updating: updating, measure: measureDisk,
+                        openSettings: openFullDiskAccess)
                 case .setup, nil: EmptyView()
                 }
             }
@@ -318,24 +324,47 @@ private struct ResourceRow: View {
     }
 }
 
+/// What macOS itself uses, under the apps.
+private struct SystemLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "gearshape.2")
+            Text("macOS itself")
+            Spacer()
+            Text(text).monospacedDigit()
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .help("The window server, Spotlight, backups and the rest of macOS.")
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The disk before its first walk: what measuring takes, and the access it is better with.
 private struct DiskSetup: View {
     let fullAccess: Bool
+    let failed: Bool
     let measure: () -> Void
     let openSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("See what takes up the disk").font(.system(size: 13, weight: .semibold))
+            if failed {
+                Label("The disk could not be measured. Try again.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            } else {
+                Text("See what takes up the disk").font(.system(size: 13, weight: .semibold))
+            }
             Text(
-                "Soroband reads the size of every folder once, in the background, when nothing else needs the Mac. That can take 10 minutes or more. After that, bringing it up to date takes seconds."
+                "Soroband reads the size of every folder once, in the background, when nothing else needs the Mac. That can take 10 minutes or more, and starts over if you quit Soroband. After that, bringing it up to date takes seconds."
             )
             .fixedSize(horizontal: false, vertical: true)
             if fullAccess {
                 Button("Measure the Disk", action: measure).buttonStyle(.borderedProminent)
             } else {
                 Text(
-                    "With Full Disk Access it also counts Documents, Photos and other apps’ data. It reads sizes, never what is in a file, and nothing leaves your Mac."
+                    "With Full Disk Access it also counts Documents, Photos and other apps’ data. It reads sizes, never what is in a file, and nothing leaves your Mac. macOS may ask to quit and reopen Soroband."
                 )
                 .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -366,8 +395,9 @@ private struct DiskProgress: View {
 /// When the disk was last measured, and what was left out.
 private struct DiskAge: View {
     let at: Date
-    let fullAccess: Bool
+    let access: PopoverResources.Access
     let updating: Bool
+    let measure: () -> Void
     let openSettings: () -> Void
 
     var body: some View {
@@ -375,9 +405,12 @@ private struct DiskAge: View {
             Text(updating ? "Updating…" : "Measured \(at.formatted(.relative(presentation: .named)))")
                 .foregroundStyle(.secondary)
             Spacer()
-            if !fullAccess {
+            if access == .missing {
                 Button("Count protected folders too…", action: openSettings).buttonStyle(.link)
                     .help("Documents, Photos and other apps’ data are left out without Full Disk Access.")
+            } else if !updating {
+                Button(access == .given ? "Count protected folders now" : "Measure again", action: measure)
+                    .buttonStyle(.link)
             }
         }
         .font(.caption)

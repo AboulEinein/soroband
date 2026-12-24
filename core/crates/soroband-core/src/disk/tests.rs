@@ -343,6 +343,9 @@ fn every_byte_of_the_disk_is_in_one_row() {
         ("private/var/db", 3),
     ]);
     (table.used, table.found) = (260, 200);
+    // What the largest row usually is, and what would make it smaller.
+    assert_eq!(listed(&table)[0].0, "Snapshots and protected folders");
+    table.full_access = true;
     let rows = listed(&table);
     assert_eq!(rows.iter().map(|(_, bytes)| bytes).sum::<u64>(), 260);
     assert_eq!(
