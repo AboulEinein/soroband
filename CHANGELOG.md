@@ -8,7 +8,7 @@ The first release.
 
 ### Added
 
-- **Menu bar item.** Today's usage on the network you are on, with a network icon. Up to four readings (today's total, download, upload, live download or upload speed), stacked, labeled or inline, counting the current network or every network. The icon is the network's kind, or the Soroband glyph (Settings › Menu Bar › Icon, or `menu_bar_icon`).
+- **Menu bar item.** Today's usage on the network you are on, with the Soroband glyph. Up to four readings (today's total, download, upload, live download or upload speed), stacked, labeled or inline, counting the current network or every network.
 - **Appearance.** Soroband's windows can follow macOS or stay light or dark, and take macOS's accent color or one of eight from Soroband's icons (Settings › Appearance, or `appearance` and `accent`).
 - **Keep windows ready.** The popover, Settings and History stay ready for 10 or 30 minutes, 1 or 4 hours, or always after the last one closes, so the popover opens in about a tenth of a second, at about 50 MB of memory (Settings › General, `soroband config set ui_linger 30m`).
 - **App icon.** Soroband's icon in the Dock, in Finder and in About can be any of its 13 icons: Graphite (the default), Indigo, Plum, Light, or Hairline in nine colors (Settings › Appearance › App Icon, or `app_icon`). Finder shows it as a custom icon on the app, which `codesign --verify --strict` then reports as an unsealed file; an update brings it back at the next launch.
