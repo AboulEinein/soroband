@@ -78,10 +78,6 @@ fn describe(setting: &Setting, current: &Current) -> Value {
             value["options"] = json!(options);
             value["max"] = json!(max);
         }
-        Kind::Names { max } => {
-            value["type"] = json!("names");
-            value["max"] = json!(max);
-        }
         Kind::Path { .. } => value["type"] = json!("path"),
     }
     if let Some(problem) = &current.problem {
@@ -98,9 +94,6 @@ fn line(setting: &Setting, current: &Current) -> String {
             "up to {max} of {}, separated by commas, or none",
             options.join(", ")
         ),
-        Kind::Names { max } => {
-            format!("up to {max} names, separated by commas, or none")
-        }
         Kind::Path { .. } => "an absolute path".to_owned(),
     };
     let mut text = format!(

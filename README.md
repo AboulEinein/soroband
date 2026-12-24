@@ -21,14 +21,12 @@ macOS shows how much data crossed the network, but not which app used it or on w
 - **Per app and per network.** Which apps used how much, on which network, and how networks compare. Downloads a system service makes for an app (the App Store, Software Update) are credited to that app.
 - **History kept forever.** Day, week, month, year and all-time views with a usage chart, the app breakdown, a weekday-by-hour heatmap and CSV export.
 - **Hotspot aware.** iPhone hotspots are recognized and metered on their own, so you know what you spent on your phone's data plan.
-- **Dynamic Island moments (optional).** Short updates that grow from the notch: network joined or left, a live hotspot meter, an app hogging data, data moving in the background, large transfers.
+- **A peek at the notch (optional).** Rest the pointer on the notch for CPU, memory and disk, and the app using the most CPU and memory, also when the menu bar item is hidden.
 - **Light.** Soroband reads the kernel's own per-connection byte counters every 5 seconds, and each app's CPU, memory, disk and energy once a minute. With today's total in the menu bar it uses about 0.1% CPU (0.11% measured on a Mac running many apps and agent shells) and 16–18 MB of memory; the windows run in a second process, about 50 MB more, that quits an hour after the last one closes (Settings › General › Keep windows ready).
 - **Scriptable.** The `soroband` command prints usage as tables or JSON and changes every setting, so you or a coding agent can query and configure it from the terminal.
 - **Private.** Counters and metadata only: no packet contents, no account, no analytics. Everything stays on your Mac.
 
 <p align="center"><img src="docs/screenshots/history.png" width="800" alt="The History window on October 2026: 176.47 GB across five networks, a daily chart stacked by network, the top apps and a weekday-by-hour heatmap"></p>
-
-<p align="center"><img src="docs/screenshots/island.png" width="480" alt="A data hog moment under the notch: Music used 214 MB in 5 min on Home, with Ignore Music and Details buttons"></p>
 
 ## Install
 

@@ -62,10 +62,9 @@ Things learned the hard way that no file or config will tell you. Read the secti
 - Another worktree's Debug build can cover the menu bar's « chevron with its island panel while the island is expanded (M5), so this build's item in the overflow cannot be clicked; wait until that build's island is at rest (its `debug state`), never click it.
 - The menu bar is crowded; a new status item sits behind the notch (the Soroband item did in M0).
 - Streaming `nettop` (`-L 0`) costs more than a full CPU core; keep it out of any measurement path.
-- An `NSWorkspace` file icon shown in an `NSImageView` decodes its 1024-pixel image (4 MB) even at 24 pt, and the process keeps that memory after the view is gone. Draw it once into a bitmap of the size shown (`MomentViews.rasterized`).
+- An `NSWorkspace` file icon shown in an `NSImageView` decodes its 1024-pixel image (4 MB) even at 24 pt, and the process keeps that memory after the view is gone. Draw it once into a bitmap of the size shown (`PeekView.rasterized`).
 - Replacing an `NSTrackingArea` under the pointer sends no `mouseExited`, so hover state set by the old area outlives it. Look where the pointer is after replacing one (`IslandView.show`).
-- A moment that opens under a resting pointer would count as hovered and never close; `IslandView` counts a pointer only once it moves after the shape changed. While the pointer is on the island, a 1 s check catches an exit that never arrives.
-- `moments.sh` and any test of the alerts: bytes an app moved in the last window (`island_hog_minutes`) hold its alert after one fired, so back-to-back runs with curl see no second background activity until the window has passed.
+- A pointer can leave the island without `mouseExited` arriving, so while it is on the island a 1 s check looks for it.
 
 **GitHub**
 - The `main` ruleset requires the Core, App and CodeRabbit checks, an up-to-date branch and resolved threads. A PR stacked on another PR's branch keeps that branch as its base; before merging the lower PR, retarget the stacked one with `gh pr edit <n> --base main`, so deleting the merged branch cannot close it.

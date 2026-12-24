@@ -1,17 +1,17 @@
 import AppKit
 import QuartzCore
 
-/// The island on one display, drawn with AppKit and Core Animation so the menu bar process stays
+/// The island, drawn with AppKit and Core Animation so the menu bar process stays
 /// free of SwiftUI: a `CAShapeLayer` whose outline is rebuilt each frame from springs on its four
 /// metrics, as the SwiftUI prototype animates `IslandShape` (`prototypes/ui-spike`), and the
-/// moment's content, which fades in once the shape has grown. The display link runs only while a
+/// peek's content, which fades in once the shape has grown. The display link runs only while a
 /// spring moves, so a still island costs no CPU.
 @MainActor
 final class IslandView: NSView {
     let geometry: IslandGeometry
     /// The pointer entered (true) or left (false) the island's outline.
     var onHover: ((Bool) -> Void)?
-    /// A click on the island outside its buttons.
+    /// A click on the island.
     var onClick: (() -> Void)?
 
     private let shape = CAShapeLayer()
@@ -21,11 +21,8 @@ final class IslandView: NSView {
     private var content: NSView?
     private var tracking: NSTrackingArea?
     private var hovering = false
-    /// Where the pointer was when the shape last changed: a pointer resting there is not on the
-    /// island until it moves, so a moment that opens under it still closes on time.
-    private var restingPointer: CGPoint?
     /// While the real pointer is on the island: checks each second that it still is, because a
-    /// pointer can leave without the exit event arriving, which would keep a moment open for good.
+    /// pointer can leave without the exit event arriving, which would keep the peek open for good.
     private var leaveCheck: Timer?
     /// `hover-island` holds the pointer on the island without moving it, so nothing checks it.
     private var simulated = false
@@ -51,16 +48,14 @@ final class IslandView: NSView {
     /// The outline as drawn now.
     var metrics: IslandMetrics {
         IslandMetrics(
-            width: springs[0].value, height: springs[1].value, radius: springs[2].value, bandWidth: springs[3].value,
-            top: target.top)
+            width: springs[0].value, height: springs[1].value, radius: springs[2].value, bandWidth: springs[3].value)
     }
 
     var isAnimating: Bool { link != nil }
 
     /// Grows or shrinks the shape to `metrics`, replacing what it shows with `view` (nil for
-    /// nothing). `view` is laid out in the area below the menu bar, or across the whole shape when
-    /// `inBand` (the seamless glance, which sits beside the notch).
-    func show(_ metrics: IslandMetrics, view: NSView?, inBand: Bool = false) {
+    /// nothing). `view` is laid out in the area below the menu bar.
+    func show(_ metrics: IslandMetrics, view: NSView?) {
         target = metrics
         for (index, value) in [metrics.width, metrics.height, metrics.radius, metrics.bandWidth].enumerated() {
             springs[index].target = value
@@ -76,29 +71,21 @@ final class IslandView: NSView {
             }
         }
         if let view {
-            let band = geometry.menuBarHeight
-            let top = inBand ? 0 : band
             view.frame = CGRect(
                 x: bounds.midX - metrics.width / 2, y: bounds.maxY - metrics.height,
-                width: metrics.width, height: metrics.height - top)
+                width: metrics.width, height: metrics.height - geometry.menuBarHeight)
             addSubview(view)
             content = view
             fadeIn(view)
         }
         updateTracking()
-        // A tracking area replaced under the pointer sends no exit: look where it is now. A
-        // pointer on the island stays on it only while it is inside the new outline; one that
-        // was not on it counts only once it moves.
-        if hovering {
-            checkPointer()
-        } else {
-            restingPointer = NSEvent.mouseLocation
-        }
+        // A tracking area replaced under the pointer sends no exit: look where it is now.
+        if hovering { checkPointer() }
         startLink()
     }
 
-    /// Replaces the content in place, without the shape moving: a transfer's progress, the hotspot
-    /// meter's numbers.
+    /// Replaces the content in place, without the shape moving: the peek's numbers after a
+    /// poll.
     func replace(with view: NSView) {
         guard let old = content else { return }
         view.frame = old.frame
@@ -197,7 +184,6 @@ final class IslandView: NSView {
     /// The panel never becomes key, so the first click is the one that counts.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// Clicks reach here from the island's content; its buttons handle their own.
     override func mouseDown(with event: NSEvent) { onClick?() }
 
     override func mouseEntered(with event: NSEvent) { pointer(at: event) }
@@ -205,10 +191,6 @@ final class IslandView: NSView {
     override func mouseExited(with event: NSEvent) { setHovering(false) }
 
     private func pointer(at event: NSEvent) {
-        if let resting = restingPointer {
-            guard NSEvent.mouseLocation != resting else { return }
-            restingPointer = nil
-        }
         setHovering(contains(convert(event.locationInWindow, from: nil)))
     }
 

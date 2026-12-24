@@ -3,13 +3,49 @@
 //! store once a minute and when the engine stops.
 
 use super::ledger::ResourceLedger;
-use super::{Gauges, ResourceHost, ResourceMeter, Source, Volume, read_due};
+use super::{AppResources, Gauges, Reading, ResourceHost, ResourceMeter, Source, Volume, read_due};
+use crate::meter::App;
+use crate::meter::process::SERVICES;
 use crate::service::WRITE_INTERVAL;
 use crate::store::{self, DAY, Store};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Seconds between reads of the volumes' free space.
 const VOLUME_INTERVAL: i64 = 60;
+
+/// The app that used the most CPU and memory at the last read; `None` while none used any.
+/// macOS & Services is left out: it is many processes, and leads most reads without naming anything
+/// a person can act on.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TopApps {
+    /// Cores' worth of CPU time since the read before.
+    pub cpu: Option<(App, f64)>,
+    /// The footprint in bytes.
+    pub memory: Option<(App, u64)>,
+}
+
+impl TopApps {
+    fn of(reading: &Reading) -> Self {
+        let largest = |value: fn(&AppResources) -> u64| {
+            reading
+                .apps
+                .iter()
+                .map(|(app, used)| (app, value(used)))
+                .filter(|&(app, value)| value > 0 && app.id != SERVICES)
+                .max_by_key(|&(_, value)| value)
+                .map(|(app, value)| (app.clone(), value))
+        };
+        #[allow(clippy::cast_precision_loss)] // shown rounded
+        let cores = |nanoseconds: u64| nanoseconds as f64 / 1e9 / reading.seconds;
+        Self {
+            // The first read is only the baseline: nothing is known per second yet.
+            cpu: largest(|used| used.counters.cpu)
+                .filter(|_| reading.seconds > 0.0)
+                .map(|(app, nanoseconds)| (app, cores(nanoseconds))),
+            memory: largest(|used| used.footprint),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct ResourceService<R: ResourceHost> {
@@ -21,6 +57,7 @@ pub struct ResourceService<R: ResourceHost> {
     busy: Option<f64>,
     /// The local volumes as last read.
     volumes: Vec<Volume>,
+    top: TopApps,
     last_read: Option<i64>,
     last_volumes: Option<i64>,
     last_write: i64,
@@ -46,6 +83,7 @@ impl<R: ResourceHost> ResourceService<R> {
             gauges: None,
             busy: None,
             volumes: Vec::new(),
+            top: TopApps::default(),
             last_read: None,
             last_volumes: None,
             last_write: now,
@@ -63,6 +101,7 @@ impl<R: ResourceHost> ResourceService<R> {
         self.ledger.rebase();
         self.gauges = None;
         self.busy = None;
+        self.top = TopApps::default();
         self.last_read = None;
         self.last_volumes = None;
     }
@@ -100,6 +139,12 @@ impl<R: ResourceHost> ResourceService<R> {
         &self.volumes
     }
 
+    /// The top app per resource at the last read, which can be a minute old ([`read_due`]).
+    #[must_use]
+    pub fn top(&self) -> &TopApps {
+        &self.top
+    }
+
     /// Reads the gauges at Unix time `now`, the resources when a read is due, and writes once a
     /// minute has passed since the last write.
     ///
@@ -125,6 +170,10 @@ impl<R: ResourceHost> ResourceService<R> {
             let reading = self.meter.read(now);
             self.reads += 1;
             self.read_time += started.elapsed();
+            // A read that listed nothing (a failed coalition list) says nothing about the apps.
+            if !reading.apps.is_empty() {
+                self.top = TopApps::of(&reading);
+            }
             self.ledger.book(&reading, now);
         }
         if now - self.last_write >= WRITE_INTERVAL {
@@ -161,6 +210,7 @@ impl<R: ResourceHost> ResourceService<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::resources::Counters;
     use crate::resources::record::{RecordedRead, Recording, Replay};
 
     fn read(time: u64, pressure: u8, free: u64) -> RecordedRead {
@@ -269,6 +319,48 @@ mod tests {
         service.poll(180).unwrap();
         // 75 busy and 25 idle since the poll before, not 100 and 100 since the first.
         assert_eq!(service.busy(), Some(0.75));
+    }
+
+    /// The peek names the app behind CPU and memory: a different app may lead each, CPU is a rate
+    /// over the time between the reads, and macOS & Services never leads.
+    #[test]
+    fn the_top_apps_lead_by_their_own_resource() {
+        let app = |name: &str| App {
+            id: format!("/Applications/{name}.app"),
+            name: name.into(),
+        };
+        let used = |cpu, footprint| AppResources {
+            counters: Counters {
+                cpu,
+                ..Counters::default()
+            },
+            footprint,
+        };
+        let mut reading = Reading {
+            seconds: 10.0,
+            apps: vec![
+                (App::services(), used(u64::MAX, u64::MAX)),
+                (app("Xcode"), used(15_000_000_000, 100)),
+                (app("Docker"), used(1, 9_000)),
+            ],
+            source: Source::Coalitions,
+        };
+        let memory = Some((app("Docker"), 9_000));
+        assert_eq!(
+            TopApps::of(&reading),
+            TopApps {
+                cpu: Some((app("Xcode"), 1.5)),
+                memory: memory.clone(),
+            }
+        );
+        reading.seconds = 0.0;
+        assert_eq!(
+            TopApps::of(&reading),
+            TopApps { cpu: None, memory },
+            "the first read is only the baseline"
+        );
+        reading.apps = vec![(app("Idle"), used(0, 0))];
+        assert_eq!(TopApps::of(&reading), TopApps::default());
     }
 
     /// A service kept through a stop restarts with a fresh meter: its unwritten minute is still

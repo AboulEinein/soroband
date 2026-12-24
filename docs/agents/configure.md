@@ -30,17 +30,8 @@ Exit status: 0 on success; 2 for an unknown key or a value outside the setting's
 | `appearance` | choice: `system`, `light`, `dark` | `system` | Whether Soroband's windows (the popover, Settings, History, the Welcome window) are light or dark: as macOS is, or always light or dark. The island at the notch stays dark. |
 | `accent` | choice: `system`, `coral`, `amber`, `emerald`, `teal`, `sky`, `indigo`, `plum`, `rose` | `system` | The color of selections and highlights in Soroband's windows: macOS's accent color, or one of the colors of Soroband's icons. |
 | `app_icon` | choice: `graphite`, `indigo`, `plum`, `light`, `hairline-coral`, `hairline-indigo`, `hairline-teal`, `hairline-emerald`, `hairline-amber`, `hairline-rose`, `hairline-sky`, `hairline-graphite`, `hairline-paper` | `graphite` | Soroband's icon in the Dock, in Finder and in Settings › About. Finder shows it only when this account can change the app (`/Applications/Soroband.app` installed by another user keeps the default there); the icon is written into the app as a custom icon, which `codesign --verify --strict` then reports as unsealed content. Example: `soroband config set app_icon hairline-teal`. |
-| `island` | choice: `on`, `off` | `off` | Whether the island at the notch shows moments; off makes Soroband a plain menu bar app. |
+| `island` | choice: `on`, `off` | `off` | Whether resting the pointer on the notch shows CPU, memory and disk, and the app using the most CPU and memory. Needs a display with a notch. |
 | `island_style` | choice: `seamless`, `clear` | `seamless` | How the island opens: over the menu bar beside the notch, or notch-wide in the menu bar and wider only below it. |
-| `island_moments` | list: any of `peek`, `joined`, `left`, `hotspot`, `hog`, `background`, `transfer`, `recap`, or `none` | all but `recap` | The moments the island shows. |
-| `island_hog_mb`, `island_hog_minutes` | integer 1–100000, 1–60 | 100, 5 | A data hog: one app using more than this many megabytes within this many minutes. |
-| `island_background_mb` | integer 1–100000 | 50 | Background activity: an app not in front using more than this within `island_hog_minutes`. |
-| `island_transfer_mb` | integer 1–100000 | 50 | A large transfer shows once it passes this many megabytes. |
-| `island_pause` | choice: `on`, `off` | `on` | Whether a data hog on a hotspot offers Pause until off hotspot, which quits the app and opens it again on the next network that is not a hotspot. |
-| `island_full_screen` | choice: `hide`, `alerts`, `all` | `alerts` | What the island shows while an app is full screen: nothing, the data hog and background activity only, or every moment. |
-| `island_displays` | choice: `builtin`, `all` | `builtin` | The displays the island shows on. |
-| `island_notifications` | choice: `on`, `off` | `on` | Whether data hog and background activity become notifications while the island is off. |
-| `island_ignored_apps` | names: app ids separated by commas, or `none` | `none` | Apps that raise no moment, by the id `soroband apps --json` prints (`/Applications/Music.app`, `/usr/bin/curl`, `macOS & Services`). |
 
 The app's Settings window changes the same settings, with the same checks. Launch at login is not a setting here: macOS keeps it (System Settings › General › Login Items), and the app's Settings window turns it on and off.
 

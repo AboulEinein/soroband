@@ -12,12 +12,12 @@ Roadmap from prototypes to the first public release. Each milestone is one branc
 | M2 | Network identity and storage | 1 | blocked (hand checklist: Location, real hotspot switch, Wi‑Fi without its name) | [#5](https://github.com/AboulEinein/soroband/pull/5) |
 | M3 | Menu bar and popover (first dogfood build) | 1 | blocked (hand checklist and daily-use week) | [#6](https://github.com/AboulEinein/soroband/pull/6) |
 | M4 | History window | 2 | blocked (hand checklist; user decision on History's open with no UI process running, 363–423 ms against the 300 ms criterion, since M6a) | [#13](https://github.com/AboulEinein/soroband/pull/13) |
-| M5 | Dynamic Island moments | 2 | blocked (hand checklist: peek, look and feel, the hog's buttons, notifications, full screen, a real hotspot, the Island pane) | [#50](https://github.com/AboulEinein/soroband/pull/50) |
+| M5 | Dynamic Island | 2 | blocked (hand checklist: peek, full screen) | [#50](https://github.com/AboulEinein/soroband/pull/50) |
 | M6 | Memory and performance | 3 | blocked (M6a hand checklist) | [#35](https://github.com/AboulEinein/soroband/pull/35), [#36](https://github.com/AboulEinein/soroband/pull/36), [#37](https://github.com/AboulEinein/soroband/pull/37) |
 | M7 | Release v0.1.0 | 3 | blocked (hand checklist: second-account install, a fresh agent's install by each route, Location after an update; then the v0.1.0 tag, with the user's approval) | [#54](https://github.com/AboulEinein/soroband/pull/54) |
 | M8 | Resource meter engine and storage | 4 | blocked (hand checklist: energy against `powermetrics`) | [#72](https://github.com/AboulEinein/soroband/pull/72) |
 | M9 | Resources in the popover, History and the menu bar | 4 | done | [#74](https://github.com/AboulEinein/soroband/pull/74) |
-| M10 | Resource moments | 4 | blocked (user decision: whether the island stays) | – |
+| M10 | Resource warnings | 4 | planned | – |
 
 M0–M6 are merged to `main`. A milestone with a hand checklist stays `blocked` until the user has run it; the checklists are in [`hand-checklists.md`](hand-checklists.md).
 
@@ -28,7 +28,7 @@ Statuses: `planned`, `in progress`, `in review`, `done`, `blocked (<reason>)`.
 1. **Foundation and first features (M0–M3).** Ends with a build you run every day: real per-app, per-network counting, stored forever, shown in the menu bar and popover.
 2. **History and island (M4–M5).** M4 and M5 touch separate parts of the app and can run in parallel once M3 is merged.
 3. **Performance and release (M6–M7).** The menu bar app back within its budget after every window, then a release workflow with a DMG and an install prompt for agents.
-4. **Resource meter (M8–M10).** CPU, memory, disk and energy per app beside the internet bytes, with history, then their views, then their moments. M8 runs first; M9 and M10 can run in parallel once it is merged.
+4. **Resource meter (M8–M10).** CPU, memory, disk and energy per app beside the internet bytes, with history, then their views, then their warnings. M8 runs first; M9 and M10 can run in parallel once it is merged.
 
 ## Milestones
 
@@ -107,23 +107,16 @@ Exit criteria:
 - Opens in under 300 ms with a year of synthetic data.
 - Memory ≤ 60 MB while open, back under 30 MB after closing. Met by History's own process, which quits when its window closes and leaves nothing in the menu bar app; the menu bar app's own residue after the popover is M6's.
 
-### M5: Dynamic Island moments
+### M5: Dynamic Island
 
 Deliverables:
 - Island panel with notch geometry, the seamless and keep-menu-bar-clear styles, hover tested against the island's outline.
-- Moment queue with priorities and durations.
-- Triggers from real events: network joined and left, hotspot meter, peek on hover, data hog, background activity (frontmost app from `NSWorkspace`), large transfer.
-- Island settings tab, notification fallback, full-screen detection, display choice, "Pause until off hotspot".
+- The peek: CPU, memory and disk while the pointer rests on the notch.
+- Island settings tab, full-screen detection.
 
 Exit criteria:
-- Each moment fires from real traffic in a scripted test (for example, a large `curl` download fires the large-transfer moment).
-- No CPU cost while no moment is showing.
-
-Decided for M5 (2026-11-05):
-- The island runs in the menu bar process, drawn with AppKit and Core Animation (the user's choice of four, measured in `prototypes/island-spike`, 3 interleaved runs each). An AppKit agent with a status item grew from 10.9–11.2 MB to 14.9–15.5 MB after 30 moments with the island in Core Animation (5.5–5.7 MB with the SwiftUI prototype's view), at 0.001% CPU at rest in both and about 50 ms of CPU a moment (200 ms in SwiftUI). The UI process would have run all day with the island on (42–57 MB more, its linger numbers in M6c) or started for each moment (0.5–0.8 s late); a third process for the island alone measured about 16.7 MB. The look is the prototype's: screenshots differ in under 0.15% of pixels, and recordings of the opening match frame by frame from the third frame on.
-- Measured on the built island (Debug, the menu bar process): idle CPU over 10 minutes, interleaved rounds on the reviewed build, 0.058% and 0.043% with the island on and at rest, against 0.078% and 0.043% with the island and its notifications off, so exit criterion 2 is met (with the island off and its notifications on, 0.108% in one round and 0.046% in the next: noise from the Mac's traffic, the engine doing a subset of the island-on work); memory 14.4–14.8 MB at launch with the island off, 15.2–16.8 MB on, 18.2–18.4 MB after every moment and a peek (fresh launches, three runs, `vmmap`). `scripts/verify/moments.sh` fires every moment but the recap from real events (exit criterion 1).
-- "Network joined" reports the last 7 days rather than the calendar week, so a Monday join is not empty.
-- The daily recap fires at the reset hour only, so the scripted test (`scripts/verify/moments.sh`) leaves it to the core's test, which ends a day under the real engine on a recorded session.
+- The peek opens and closes in the real app, following the pointer.
+- No CPU cost while it is closed.
 
 ### M6: Memory and performance
 
@@ -208,17 +201,16 @@ Exit criteria:
 - History's open times and memory within M4's criteria with the resources on a synthetic year.
 - Idle CPU in each new menu bar reading over 10 minutes, beside `main` in the same session. `main` already idles at 0.111–0.113% on a Mac with about 600 live coalitions (M8), so the criterion is relative (decided 2026-11-13, the user's choice): a memory or disk reading, redrawn only when its drawn text changes, adds no more than 0.02% over `main`; a CPU reading can change on every poll, so it is measured first and the user accepts or drops it with the number, as for the live speed (M6). Each redraw costs about 18 ms of the main thread. Decided (2026-11-13, the user's choice): the CPU reading is kept, accepted at +0.14–0.15% over `main` (measured in two paired 10-minute rounds, Debug, both apps at once: 0.570% against 0.416% and 0.525% against 0.384%, the Mac under memory pressure, which makes both read at every poll). The memory reading in tenths of a gigabyte measured +0.07–0.16% over `main`, because memory used changes by a tenth at most polls; the menu bar draws it in whole gigabytes instead, and the popover keeps tenths. In whole gigabytes it measured −0.005%, +0.038%, −0.003% and −0.005% over `main` in four paired rounds (a fifth, +0.070%, ran beside a test build and is not counted): +0.006% on average, within the 0.02% criterion, with one round over it.
 
-### M10: Resource moments
+### M10: Resource warnings
 
 Deliverables:
-- Island moments that fire on a change in an app's or the Mac's resources rather than on a fixed number. The candidates: an app holding a full core for minutes, an app's memory growing for hours (a leak), memory pressure, the start-up disk filling at its recent rate, an app writing heavily.
-- The moments, their thresholds and actions, and how they sit with the existing moments (alerts, the ignored apps, notifications with the island off), are designed with the user at the start of M10, from these candidates and the data M8 stores.
+- macOS notifications for what is wrong with the Mac: memory running low, the start-up disk nearly full, an app holding high CPU for minutes. The peek shows a line saying so while the problem lasts.
 
 Exit criteria:
-- Each moment fires from a scripted load (`moments.sh` extended), and none fires on a recorded idle day.
-- No CPU cost while no moment is showing, measured as in M5.
+- Each warning fires from a scripted load, and none fires on a recorded idle day.
+- No measurable CPU cost while nothing is wrong.
 
-Decided for M8–M10 (2026-11-08): the user asked for CPU, memory and disk monitoring "to create the best monitoring app available with a significant margin". What sets it apart, from the competitor research (2026-11-08): per-app history kept as long as the internet bytes (Stats keeps 24 hours of totals, iStat Menus 28 days of totals, Vorssaint about 4 minutes, in memory), moments that fire on change, helpers counted with their app, and a cost one to two orders of magnitude below. Out of scope: temperatures, fans and anything needing SMC reads or a privileged helper.
+Decided for M8–M10 (2026-11-08): the user asked for CPU, memory and disk monitoring "to create the best monitoring app available with a significant margin". What sets it apart, from the competitor research (2026-11-08): per-app history kept as long as the internet bytes (Stats keeps 24 hours of totals, iStat Menus 28 days of totals, Vorssaint about 4 minutes, in memory), warnings, helpers counted with their app, and a cost one to two orders of magnitude below. Out of scope: temperatures, fans and anything needing SMC reads or a privileged helper.
 
 ## Later
 

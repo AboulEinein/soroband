@@ -15,8 +15,8 @@ The product is moving from network use to the performance of the Mac: CPU, memor
 ## Next action
 
 1. **Attribution:** [#88](https://github.com/AboulEinein/soroband/pull/88) credits a helper or virtual machine in a system folder to the app responsible for it. After it, rows that expand: an app into the tools it started (`node`, `java`), and "macOS & Services" into its processes.
-2. **Popover and menu bar:** lead with CPU, memory and disk and what uses them now; the network becomes one tab. The design is picked with the user first.
-3. **Dynamic Island:** the user decides whether it stays. M10 (resource moments) waits for that.
+2. **Popover:** three gauges (CPU, memory, disk) that pick the list below them, now or today, with the network as one line at the bottom; the user picked it (2026-12-24). Under disk the list is what takes up the space, with a switch to what was read and written. No per-app disk space is measured yet.
+3. **Warnings:** M10, as macOS notifications, with a line in the island's peek while the problem lasts.
 
 Waiting for the user: the [hand checklists](hand-checklists.md), and whether History opening in 363–416 ms with no UI process running, over M4's 300 ms, is acceptable.
 

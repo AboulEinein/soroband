@@ -11,12 +11,12 @@ Choices that still bind a change, with their dates. Read the rows on the area yo
 | 2026-10-26 | Menu bar default: today's total on the current network. The menu bar item is always present and is the main element. |
 | 2026-10-26 | Measurement through our own client of the kernel statistics socket (`com.apple.network.statistics`), written in Rust. `nettop` and `NetworkStatistics.framework` were measured and rejected (see design.md, Meter engine). |
 | 2026-10-26 | Rust core (`soroband-core`) linked into a SwiftUI app as one process; the same core powers a `soroband` CLI. |
-| 2026-10-26 | Dynamic Island shows moments only, each switchable; a master switch turns it off for a plain menu bar app. Style is seamless (default) or keep menu bar clear. |
+| 2026-12-24 | The island opens only as the peek, on hover, with CPU, memory and disk. Warnings are macOS notifications, and network use raises none. Style is seamless (default) or keep menu bar clear. |
 | 2026-10-26 | Data caps and alerts are deferred past v0.1.0. |
 | 2026-10-28 | The installed app is the user's daily copy and runs beside agents' Debug builds. A Debug build's menu bar icon is orange and VoiceOver calls it "Soroband Debug"; `scripts/install.sh` replaces an installed app only after a yes in a terminal, or with `--replace` when the user asked for the update. |
 | 2026-10-28 | M4's "back under 30 MB after closing" is met by History's own process, which leaves nothing in the menu bar app. The menu bar app's memory after the popover and Settings is M6 (Memory and performance), before the release. |
 | 2026-10-28 | The island is off on a fresh install, so the first run is a plain menu bar app; turned on, its default style is seamless. |
-| 2026-11-05 | The island runs in the menu bar process, drawn with AppKit and Core Animation, not in the UI process (which would run all day with the island on, 42–57 MB, or start for each moment, 0.5–0.8 s late) or a process of its own (about 16.7 MB). The user chose it after the spike's numbers (`plan.md`, M5); the motion was checked frame by frame against the SwiftUI prototype before building on it. |
+| 2026-11-05 | The island runs in the menu bar process, drawn with AppKit and Core Animation, not in the UI process (which would run all day with the island on, 42–57 MB, or open 0.5–0.8 s late) or a process of its own (about 16.7 MB). Measured in `prototypes/island-spike`. |
 | 2026-10-26 | Bundle identifier `io.github.abouleinein.soroband`. Minimum macOS 14 (Sonoma). |
 | 2026-10-26 | No paid Apple Developer Program, so builds are ad-hoc signed and never notarized. Building from source on the user's Mac avoids Gatekeeper entirely, because a local build carries no quarantine flag. Homebrew casks are ruled out: since 2026-09-01 Homebrew no longer supports casks that fail Gatekeeper checks. |
 | 2026-10-27 | License: MIT. |

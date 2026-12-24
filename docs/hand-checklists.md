@@ -16,13 +16,8 @@ Checks that need a person (a permission prompt, a real hotspot, a real pointer).
 
 The user runs these on a build of `main`: the installed one (`scripts/install.sh`, then `soroband config set island on`), or a Debug build (`scripts/verify/run-app.sh`, then the same with the Debug `soroband`, `core/target/debug/soroband`), which the debug commands below need.
 
-1. **Peek by hand.** Rest the pointer on the notch: after about 0.4 s the peek opens with today on this network and the top apps; it stays open while the pointer is on it and closes about 0.4 s after the pointer leaves. Sweep the pointer across the notch quickly: nothing opens.
-2. **Look and feel.** Fire each moment (`open -g -a <app> "soroband-debug://fire-moment?kind=hog"`, and `joined`, `left`, `background`, `transfer`, `peek`) and compare its growth, content fade and close with the SwiftUI prototype (`prototypes/ui-spike`, ⇅ in its popover). Try Settings › Island › Style both ways.
-3. **The hog's buttons.** Open Music, switch to a simulated hotspot (`soroband-debug://simulate-network?id=phone&kind=hotspot`) and fire a hog: Pause until off hotspot quits Music, and Music opens again after `soroband-debug://simulate-network` (back on the real network). Fire another: Ignore Music adds it to Settings › Island › Ignored apps; Details opens History on today with Music expanded.
-4. **Notifications.** Turn the island off in Settings › Island and fire a hog: macOS asks once to allow notifications; allowed, the hog arrives as a notification.
-5. **Full screen.** Put an app full screen on the built-in display and fire a joined and a hog: only the hog shows. Set "While an app is full screen" to Hide the island: neither shows.
-6. **A real hotspot.** Join the iPhone's Personal Hotspot: network joined opens, then the hotspot meter beside the notch; back on Wi‑Fi, network left shows the session's bytes and top app.
-7. **Settings by hand.** In Settings › Island, each switch, stepper and menu changes `soroband config get` at once (for example `island_hog_mb` after the stepper).
+1. **Peek by hand.** Rest the pointer on the notch: after about 0.4 s the peek opens with CPU, memory and disk; it stays open while the pointer is on it and closes about 0.4 s after the pointer leaves, or at a click. Sweep the pointer across the notch quickly: nothing opens. Try Settings › Island › Style both ways.
+2. **Full screen.** Put an app full screen on the built-in display and rest the pointer on the notch: nothing opens.
 
 ## M6a hand checklist
 
