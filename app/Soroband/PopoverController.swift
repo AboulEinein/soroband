@@ -74,33 +74,34 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         popover.performClose(nil)
     }
 
-    /// Opens the popover on the request's tab, with the Apps tab's toggle set as it asks.
+    /// Opens the popover on the request's list.
     func show(_ request: PopoverRequest) {
         guard !popover.isShown else { return }
         Usage.shared.isLive = true
-        popover.contentViewController = makeContent(
-            tab: PopoverView.Tab(rawValue: request.tab) ?? .apps, allNetworks: request.allNetworks)
+        popover.contentViewController = makeContent(request.selection)
         presentBuilt(request)
     }
 
-    private func makeContent(tab: PopoverView.Tab, allNetworks: Bool) -> NSViewController {
+    private func makeContent(_ selection: PopoverSelection) -> NSViewController {
         NSHostingController(
             rootView: LivePopover(
-                tab: tab, allNetworks: allNetworks,
-                openHistory: { [weak self] network in
-                    HistoryWindow.shared.show(
-                        HistoryOptions(
-                            range: .month, network: network, current: NetworkMonitor.shared.current?.id,
-                            requested: .now), activates: true)
-                    self?.closePopover()
-                },
-                openResource: { [weak self] measure in
-                    // A History already open turns to the gauge's page, as a new one opens on it.
+                selection: selection,
+                openHistory: { [weak self] measure in
+                    // A History already open turns to the resource's page, as a new one opens on it.
                     HistoryWindow.shared.model?.select(range: .day, anchor: .now, measure: measure)
                     HistoryWindow.shared.show(
                         HistoryOptions(
                             range: .day, measure: measure, current: NetworkMonitor.shared.current?.id,
                             requested: .now), activates: true)
+                    self?.closePopover()
+                },
+                openNetwork: { [weak self] in
+                    let current = NetworkMonitor.shared.current?.id
+                    HistoryWindow.shared.model?.select(
+                        range: .month, anchor: .now, network: .some(current), measure: .some(nil))
+                    HistoryWindow.shared.show(
+                        HistoryOptions(range: .month, network: current, current: current, requested: .now),
+                        activates: true)
                     self?.closePopover()
                 },
                 openSettings: { [weak self] in
@@ -259,104 +260,121 @@ private struct LivePopover: View {
     var usage = Usage.shared
     var monitor = NetworkMonitor.shared
     var location = LocationAccess.shared
-    /// Read from the database once the popover has drawn, and again on another network or hour.
-    @State private var summary: PopoverSummary?
-    @State var tab: PopoverView.Tab
-    @State var allNetworks: Bool
-    /// The measure the Resources tab lists today's apps by.
-    @State private var measure = ResourceMeasure.cpu
-    /// Today's resources per app, read when the Resources tab shows and again each minute, as
-    /// the engine writes them.
-    @State private var resourcesToday: ResourceHistoryData?
-    /// Opens History on this month, on `network` or on every network when nil.
-    let openHistory: (_ network: Int64?) -> Void
-    /// Opens History on today's page of a resource.
-    let openResource: (ResourceMeasure) -> Void
+    @State var selection: PopoverSelection
+    /// The last resource read with rates in it, or the first one, which has only footprints.
+    @State private var reading: ResourceNow?
+    /// Today's resources per app, read when Today shows and again each minute, as the engine
+    /// writes them.
+    @State private var today: ResourceHistoryData?
+    /// The last hour's gauges, read again each minute.
+    @State private var minutes: MinuteRecord?
+    @State private var disk: DiskSpace?
+    @State private var canReadAll = false
+    @State private var diskFailed = false
+    /// Opens History on today's page of a resource; on the data page when nil.
+    let openHistory: (ResourceMeasure?) -> Void
+    let openNetwork: () -> Void
     let openSettings: () -> Void
     let quit: () -> Void
 
-    /// The network History opens on, which the History card's numbers follow: the current one
-    /// while the Apps tab shows only it, every network otherwise.
-    private var historyNetwork: Int64? {
-        allNetworks || tab == .networks ? nil : monitor.current?.id
-    }
-
     var body: some View {
+        let resources = PopoverResources.make(
+            settings: usage.resources, gauges: usage.gauges, selection: selection, reading: reading, today: today,
+            minutes: minutes, disk: disk, canReadAll: canReadAll, diskFailed: diskFailed)
+        let list = resources.gauges.isEmpty ? nil : resources.selection.list
+        let minute = Int(Date.now.timeIntervalSince1970 / 60)
         PopoverView(
             content: PopoverContent.make(
-                status: usage.status, today: usage.today, registry: usage.registry,
-                current: monitor.current, connectedSince: monitor.connectedSince, allNetworks: allNetworks,
-                locationAllowed: location.isAllowed, summary: summary),
-            tab: $tab, allNetworks: $allNetworks,
-            resources: resources, measure: $measure, openResource: openResource,
-            openHistory: { openHistory(historyNetwork) },
+                status: usage.status, registry: usage.registry, current: monitor.current,
+                locationAllowed: location.isAllowed),
+            resources: resources, selection: $selection,
+            measureDisk: { DiskMeasuring.start(mayWalk: true) },
+            openFullDiskAccess: { NSWorkspace.shared.open(DiskMeasuring.fullDiskAccessSettings) },
+            openHistory: { openHistory(resources.gauges.isEmpty ? nil : resources.selection.measure) },
+            openNetwork: openNetwork,
             allowLocation: { location.allow() },
             openSettings: openSettings, quit: quit
         )
         .onChange(of: monitor.current) { usage.reloadRegistry() }
-        .task(
-            id: SummaryKey(
-                network: usage.status.networkID, historyNetwork: historyNetwork, todayStart: usage.status.todayStart,
-                hour: Int(Date.now.timeIntervalSince1970 / 3600))
-        ) {
-            guard usage.status.state != .starting else { return }
-            let (network, history, todayStart) = (usage.status.networkID, historyNetwork, usage.status.todayStart)
-            summary = await BlockingWork.run {
-                PopoverSummary.load(network: network, historyNetwork: history, todayStart: todayStart)
-            }
+        .task(id: list == .now) {
+            if list == .now { await followNow() }
         }
-        .task(id: resourcesKey) {
-            guard let key = resourcesKey else { return }
-            // Spans are whole hours: the day from today's start takes in the hour under way.
-            let query = ResourceQuery(
-                interval: DateInterval(
-                    start: key.todayStart,
-                    // A local day: 23 or 25 hours when the clocks change.
-                    end: Calendar.current.date(byAdding: .day, value: 1, to: key.todayStart)
-                        ?? key.todayStart.addingTimeInterval(86_400)),
-                previous: nil, step: .hour,
-                measure: key.measure)
-            let answer = await BlockingWork.run { Core.resourceHistory(query) }
-            // A newer read took this one's place while it ran: its answer is stale.
-            guard !Task.isCancelled else { return }
-            resourcesToday = answer
+        .task(id: list == .space) {
+            if list == .space { await followDisk() }
+        }
+        .task(id: list == .today ? TodayKey(measure: resources.selection.measure, minute: minute) : nil) {
+            if list == .today { await readToday(resources.selection.measure) }
+        }
+        .task(id: minute) {
+            guard list != nil else { return }
+            let volume = usage.resources.diskVolume
+            let answer = await BlockingWork.run {
+                Core.resourceMinutes(from: .now.addingTimeInterval(-3600), to: .now, volume: volume)
+            }
+            if !Task.isCancelled { minutes = answer }
         }
         .onAppear {
             // macOS may reveal the Wi‑Fi name later than `refreshUntilNamed` looked for it.
             if location.isAllowed, monitor.current?.key.hasPrefix("wifi-router:") == true { monitor.refresh() }
         }
     }
-}
 
-extension LivePopover {
-    /// The Resources tab, while a resource is shown.
-    fileprivate var resources: PopoverResources? {
-        guard !usage.resources.shown.isEmpty else { return nil }
-        return PopoverResources.make(
-            settings: usage.resources, gauges: usage.gauges, measure: measure, today: resourcesToday)
+    /// Reads what each app uses every 2 seconds, in this process, until the list goes.
+    private func followNow() async {
+        while !Task.isCancelled {
+            let read = await BlockingWork.run { Core.now() }
+            if Task.isCancelled { break }
+            // A first read after the list came back keeps the rates on screen until the next.
+            if let read, read.seconds > 0 || reading == nil { reading = read }
+            try? await Task.sleep(for: .seconds(read?.seconds == 0 ? 1 : 2))
+        }
+        await BlockingWork.run { Core.stopNow() }
     }
 
-    /// What today's resources depend on; nil while the tab is not shown.
-    fileprivate var resourcesKey: ResourcesKey? {
-        guard tab == .resources, let shown = resources?.measure, usage.status.state != .starting else { return nil }
-        return ResourcesKey(
-            measure: shown, todayStart: usage.status.todayStart, minute: Int(Date.now.timeIntervalSince1970 / 60))
+    private func readToday(_ measure: ResourceMeasure) async {
+        guard usage.status.state != .starting else { return }
+        let start = usage.status.todayStart
+        // Spans are whole hours: the day from today's start takes in the hour under way. A local
+        // day has 23 or 25 hours when the clocks change.
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let query = ResourceQuery(
+            interval: DateInterval(start: start, end: end), previous: nil, step: .hour, measure: measure)
+        let answer = await BlockingWork.run { Core.resourceHistory(query) }
+        // A newer read took this one's place while it ran: its answer is stale.
+        if !Task.isCancelled { today = answer }
+    }
+
+    /// Shows the disk as last measured, has it measured again when it is due, and follows a
+    /// measuring under way until the list goes.
+    private func followDisk() async {
+        var wasRunning = true
+        var asked = false
+        while !Task.isCancelled {
+            canReadAll = Core.hasFullDiskAccess
+            var isRunning = DiskMeasuring.isRunning
+            diskFailed = DiskMeasuring.hasFailed
+            // Read once more after it ended, for what it wrote last.
+            if isRunning || wasRunning || disk?.measuring == true {
+                let answer = await BlockingWork.run { Core.diskSpace() }
+                if Task.isCancelled { return }
+                if let answer { disk = answer }
+                let mayWalk = DiskMeasuring.isOnCharger
+                if !asked, let answer, DiskMeasuring.isDue(answer, canReadAll: canReadAll, mayWalk: mayWalk) {
+                    asked = true
+                    DiskMeasuring.start(mayWalk: mayWalk)
+                    // A refresh can end before the next look.
+                    isRunning = true
+                }
+            }
+            wasRunning = isRunning
+            try? await Task.sleep(for: .seconds(2))
+        }
     }
 }
 
-/// What today's resources in the popover depend on.
-private struct ResourcesKey: Equatable {
+/// What today's list depends on.
+private struct TodayKey: Equatable {
     var measure: ResourceMeasure
-    var todayStart: Date
     /// The engine writes its resources once a minute.
     var minute: Int
-}
-
-/// What the popover's summary depends on.
-private struct SummaryKey: Equatable {
-    var network: Int64
-    var historyNetwork: Int64?
-    var todayStart: Date
-    /// A new hour stores the last one, which the summary then reads.
-    var hour: Int
 }

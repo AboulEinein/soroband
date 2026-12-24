@@ -95,11 +95,11 @@ final class MenuBarController: NSObject {
         sentAnchor = anchor
     }
 
-    /// Opens the popover on `tab`, with the Apps tab's toggle set to `allNetworks`.
-    func showPopover(tab: String = "Apps", allNetworks: Bool = false) {
+    /// Opens the popover on `selection`'s list.
+    func showPopover(_ selection: PopoverSelection = PopoverSelection()) {
         guard let anchor else { return }
         UIProcess.shared.send(
-            .showPopover(PopoverRequest(anchor: anchor, tab: tab, allNetworks: allNetworks, requested: .now)))
+            .showPopover(PopoverRequest(anchor: anchor, selection: selection, requested: .now)))
         sentAnchor = anchor
     }
 

@@ -18,7 +18,7 @@ Debug URL commands (`open -g -a <this build's Soroband.app> "soroband-debug://<c
 | Command | Effect |
 | --- | --- |
 | `quit` | Quits the Debug app, and its UI process with it. |
-| `open-popover?tab=networks&all=1` | Opens the popover on a tab (`apps` unless given); `all=1` turns on the Apps tab's All networks toggle. |
+| `open-popover?measure=disk&list=today` | Opens the popover on a gauge's list: `measure` is cpu (unless given), memory or disk; `list` is now or today, which under disk show what was read and written, not what takes up the space. |
 | `close-popover` | Closes the popover. |
 | `open-settings?tab=networks` | Opens Settings on a tab (`general` unless given). |
 | `close-settings` | Closes Settings. |

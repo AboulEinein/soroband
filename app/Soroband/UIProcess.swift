@@ -56,9 +56,7 @@ struct PopoverRequest: Codable, Equatable {
     /// The menu bar item's frame in screen coordinates (points, origin at the bottom left of the
     /// main display, as `NSWindow.frame`).
     var anchor: CGRect
-    /// `PopoverView.Tab`'s raw value.
-    var tab = "Apps"
-    var allNetworks = false
+    var selection = PopoverSelection()
     /// A click on the menu bar item asked for it (`UIRequest.activates`).
     var activates = false
     /// When this process got the click, to time the opening.
@@ -97,9 +95,6 @@ enum UIEvent: Codable, Equatable {
 /// poll in the menu bar process.
 struct UISnapshot: Codable, Equatable {
     var status: EngineStatus
-    /// Today's lists as the core's JSON (`Usage.todayJSON`), read only in the UI process; empty
-    /// unless the popover is open (`Usage.isLive`).
-    var todayJSON: String
     var registry: [RegisteredNetwork]
     var menuBarLayout: MenuBarLayout
     var resources = ResourceSettings.default
@@ -116,7 +111,7 @@ struct UISnapshot: Codable, Equatable {
     static func current() -> UISnapshot {
         let usage = Usage.shared
         return UISnapshot(
-            status: usage.status, todayJSON: usage.todayJSON, registry: usage.registry,
+            status: usage.status, registry: usage.registry,
             menuBarLayout: usage.menuBarLayout, resources: usage.resources, gauges: usage.gauges,
             resetHour: usage.resetHour, current: NetworkMonitor.shared.current,
             connectedSince: NetworkMonitor.shared.connectedSince, island: IslandController.shared.settings,
@@ -126,7 +121,7 @@ struct UISnapshot: Codable, Equatable {
 
 /// Requests made before the UI process reads them. Every click while it launches meant "open",
 /// because nothing showed yet, so they open the popover once, however many there were, under the
-/// item where the latest one found it, on the tab the queued request asked for.
+/// item where the latest one found it, on the list the queued request asked for.
 struct UIQueue: Equatable {
     private(set) var requests: [UIRequest] = []
 
@@ -135,8 +130,8 @@ struct UIQueue: Equatable {
         case .toggle(let click):
             if let opener = requests.firstIndex(where: \.opensPopover), case .showPopover(var queued) = requests[opener]
             {
-                // A click brings the item's frame and its time, not a tab: an `open-popover` with
-                // a tab keeps it.
+                // A click brings the item's frame and its time, not a list: an `open-popover`
+                // that names one keeps it.
                 queued.anchor = click.anchor
                 queued.requested = click.requested
                 queued.activates = queued.activates || click.activates

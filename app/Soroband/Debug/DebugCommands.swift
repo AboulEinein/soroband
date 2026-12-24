@@ -117,15 +117,19 @@ enum DebugCommands {
         NetworkMonitor.shared.updateCurrent(name: query["name"] ?? current.name, kind: kind)
     }
 
-    /// `open-popover?tab=networks&all=1` opens the popover on a tab (`apps` unless given), with
-    /// the Apps tab showing all networks when `all` is 1.
+    /// `open-popover?measure=disk&list=today` opens the popover on a gauge's list: `measure` is cpu
+    /// (unless given), memory or disk; `list` is now or today, which under disk show what was read
+    /// and written, not what takes up the space.
     private static func openPopover(_ url: URL) {
         let query = queryItems(url)
-        guard let tab = PopoverView.Tab(rawValue: (query["tab"] ?? "apps").capitalized) else {
-            NSLog("soroband-debug: unknown popover tab in %@", url.absoluteString)
+        guard let measure = ResourceMeasure(rawValue: query["measure"] ?? "cpu"), measure != .energy,
+            query["list"].map(["now", "today"].contains) != false
+        else {
+            NSLog("soroband-debug: unknown popover list in %@", url.absoluteString)
             return
         }
-        MenuBarController.shared.showPopover(tab: tab.rawValue, allNetworks: query["all"] == "1")
+        MenuBarController.shared.showPopover(
+            PopoverSelection(measure: measure, today: query["list"] == "today", activity: query["list"] != nil))
     }
 
     /// `open-history?range=year&measure=cpu&network=2&date=2026-10-15&app=<app id>&hover=2026-10-18T09:00`

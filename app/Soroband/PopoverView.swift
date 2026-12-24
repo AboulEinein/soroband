@@ -1,281 +1,419 @@
 import AppKit
 import SwiftUI
 
-/// The popover under the menu bar item: a hero card tinted with the current network's color,
-/// Apps, Networks and Resources tabs, and a footer with the History card (`docs/design.md`, UI).
+/// The popover under the menu bar item: a gauge each for CPU, memory and disk, the list behind
+/// the one picked, and a footer with the network and the way to History (`docs/design.md`, UI).
 struct PopoverView: View {
-    enum Tab: String, CaseIterable {
-        case apps = "Apps"
-        case networks = "Networks"
-        case resources = "Resources"
-    }
-
     let content: PopoverContent
-    @Binding var tab: Tab
-    @Binding var allNetworks: Bool
-    /// The Resources tab; nil while no resource is shown, which hides the tab.
-    var resources: PopoverResources?
-    var measure: Binding<ResourceMeasure> = .constant(.cpu)
-    /// Opens History on today's page of a resource, at its latest minute.
-    var openResource: (ResourceMeasure) -> Void = { _ in }
+    let resources: PopoverResources
+    @Binding var selection: PopoverSelection
+    var measureDisk: () -> Void = {}
+    var openFullDiskAccess: () -> Void = {}
+    /// Opens History on today's page of the picked resource.
     var openHistory: () -> Void = {}
+    /// Opens History on the current network's month.
+    var openNetwork: () -> Void = {}
     var allowLocation: () -> Void = {}
     var openSettings: () -> Void = {}
     var quit: () -> Void = {}
-    /// Bars grow once when the popover opens; nothing animates after that.
-    var animatesOpen = true
-    @State private var grown = false
-    /// The hour bars grow when their numbers arrive, a moment after the popover opens.
-    @State private var hoursGrown = false
+    /// The disk row that shows its folders.
+    @State var openRow: String?
+
+    /// The list's height, the same for every list so the popover keeps its size.
+    private static let listHeight: CGFloat = 244
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HeroCard(content: content, grown: hoursGrown || !animatesOpen)
-            if let notice = content.notice {
-                NoticeView(notice: notice)
+            if content.notice == .failed {
+                NoticeView(notice: .failed)
             }
-            if content.asksForLocation {
-                LocationPrompt(allow: allowLocation)
-            }
-            TabSwitcher(
-                tab: Binding(get: { shownTab }, set: { tab = $0 }),
-                tabs: resources == nil ? [.apps, .networks] : Tab.allCases)
-
-            switch shownTab {
-            case .apps: appsList
-            case .networks: networksList
-            case .resources:
-                if let resources {
-                    ResourcesTab(resources: resources, measure: measure, grown: bars, open: openResource)
+            if resources.gauges.isEmpty {
+                Text("Every resource is turned off in Settings › Resources.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(resources.gauges) { gauge in
+                        GaugeCard(gauge: gauge, isPicked: gauge.measure == resources.selection.measure) {
+                            selection.measure = gauge.measure
+                        }
+                    }
                 }
+                if resources.fallback {
+                    FallbackNotice()
+                }
+                listHeader
+                list.frame(height: Self.listHeight, alignment: .top)
             }
-
+            Divider()
             footer
         }
         .padding(14)
         .frame(width: 360)
-        .onAppear {
-            guard animatesOpen else { return }
-            withAnimation(.spring(duration: 0.5)) {
-                grown = true
-                hoursGrown = !content.hours.isEmpty
-            }
-        }
-        .onChange(of: content.hours.isEmpty) {
-            guard animatesOpen, !content.hours.isEmpty, !hoursGrown else { return }
-            withAnimation(.spring(duration: 0.5)) { hoursGrown = true }
-        }
     }
 
-    private var bars: Bool { grown || !animatesOpen }
+    private var measure: ResourceMeasure { resources.selection.measure }
 
-    /// The tab shown: Apps in place of Resources while no resource is shown.
-    private var shownTab: Tab { tab == .resources && resources == nil ? .apps : tab }
-
-    private var appsList: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(content.appsTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Toggle("All networks", isOn: $allNetworks)
-                    .toggleStyle(.switch).controlSize(.mini).font(.caption)
-            }
-            if content.apps.isEmpty {
-                Text(emptyAppsText)
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(content.apps) { row in
-                UsageRow(row: row, scale: content.appsScale, grown: bars)
-            }
-            UsageRow(row: content.overhead, scale: content.appsScale, grown: bars)
-                .help(
-                    "Bytes that crossed the network but no app's connections carry: packet headers, acknowledgements and system traffic."
-                )
-            if content.hiddenApps > 0 {
-                Text("+ \(content.hiddenApps) more in History")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// Rows shown before the Networks tab scrolls.
-    private static let visibleNetworks = 8
-
-    private var emptyAppsText: String {
-        if content.notice == .perAppOff { return "No per-app counts on this macOS version." }
-        return allNetworks ? "No app has used any network today." : "No app has used this network today."
-    }
-
-    private var networksList: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Today by network").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(Format.bytes(content.allNetworksToday)) total")
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            }
-            if content.networks.count > Self.visibleNetworks {
-                ScrollView {
-                    networkRows.padding(.trailing, 12)
+    private var listHeader: some View {
+        HStack {
+            if measure == .disk {
+                Picker("Show", selection: $selection.activity) {
+                    Text("Space").tag(false)
+                    Text("Read and written").tag(true)
                 }
-                .frame(height: CGFloat(Self.visibleNetworks) * UsageRow.height)
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
             } else {
-                networkRows
+                Text(!selection.today ? "Using it now" : measure == .memory ? "Average today" : "Used today").font(
+                    .system(size: 13, weight: .semibold))
+            }
+            Spacer()
+            if resources.isOtherVolume {
+                Text("Start-up disk").font(.caption).foregroundStyle(.secondary)
+            }
+            if resources.selection.list != .space {
+                Picker("When", selection: $selection.today) {
+                    Text("Now").tag(false)
+                    Text("Today").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+            }
+        }
+        .frame(height: 20)
+    }
+
+    @ViewBuilder private var list: some View {
+        if case .setup(let fullAccess, let failed) = resources.space {
+            DiskSetup(fullAccess: fullAccess, failed: failed, measure: measureDisk, openSettings: openFullDiskAccess)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if resources.rows.isEmpty {
+                    Text(emptyText).font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 9) {
+                            ForEach(resources.rows) { row in
+                                ResourceRow(
+                                    row: row, scale: resources.scale, color: measure.color, isOpen: openRow == row.id
+                                ) {
+                                    openRow = openRow == row.id ? nil : row.id
+                                }
+                            }
+                        }
+                        .padding(.trailing, 10)
+                    }
+                    // The scroll bar stands in the popover's margin.
+                    .padding(.trailing, -10)
+                    // Each list starts at its top.
+                    .id(resources.selection)
+                }
+                if let system = resources.system { SystemLine(text: system) }
+                switch resources.space {
+                case .progress(let found, let used): DiskProgress(found: found, used: used)
+                case .measured(let at, let access, let updating):
+                    DiskAge(
+                        at: at, access: access, updating: updating, measure: measureDisk,
+                        openSettings: openFullDiskAccess)
+                case .setup, nil: EmptyView()
+                }
             }
         }
     }
 
-    private var networkRows: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(content.networks) { row in
-                UsageRow(row: row, scale: content.networksScale, grown: bars)
-            }
+    private var emptyText: String {
+        if !resources.loaded || resources.space != nil { return "Reading…" }
+        switch resources.selection.list {
+        case .now: return measure == .disk ? "Nothing is reading or writing." : "Nothing is using it."
+        case .today, .space: return "Nothing read yet today."
         }
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            Button(action: openHistory) {
-                HStack(spacing: 10) {
-                    WeekSpark(week: content.history?.week ?? [])
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("History").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        Text(content.history.map { "\(Format.bytes($0.month)) this month" } ?? "Every day, every app")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            .lineLimit(1).fixedSize()
+        HStack(spacing: 6) {
+            Circle().fill(content.slot == nil ? .gray : NetworkColor.color(slot: content.slot))
+                .frame(width: 7, height: 7)
+            if content.asksForLocation {
+                Button("Show name…", action: allowLocation)
+                    .buttonStyle(.link).font(.callout).fixedSize()
+                    .help("macOS shares a Wi‑Fi network's name only with Location access. Nothing leaves your Mac.")
+            }
+            Button(action: openNetwork) {
+                HStack(spacing: 6) {
+                    if !content.asksForLocation {
+                        Text(content.network).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     }
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    Text("\(Format.bytes(content.today)) today").monospacedDigit().foregroundStyle(.secondary)
+                        .fixedSize()
                 }
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 42)
+                .font(.callout)
+                .frame(height: 26)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("This network in History")
+            if let notice = content.notice, notice != .failed {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout)
+                    .help("\(notice.title). \(notice.detail)")
+                    .accessibilityLabel(notice.title)
+            }
+            Spacer(minLength: 4)
+            Button(action: openHistory) {
+                Text("History").font(.callout).fixedSize().padding(.horizontal, 9).frame(height: 26)
             }
             .buttonStyle(FooterButtonStyle())
             .keyboardShortcut("y")
             .help("Open History (⌘Y)")
-            Button(action: openSettings) { Image(systemName: "gearshape").frame(width: 42, height: 42) }
+            Button(action: openSettings) { Image(systemName: "gearshape").frame(width: 28, height: 26) }
                 .buttonStyle(FooterButtonStyle())
                 .help("Settings")
-            Button(action: quit) { Image(systemName: "power").frame(width: 42, height: 42) }
+                .accessibilityLabel("Settings")
+            Button(action: quit) { Image(systemName: "power").frame(width: 28, height: 26) }
                 .buttonStyle(FooterButtonStyle())
                 .help("Quit Soroband")
+                .accessibilityLabel("Quit Soroband")
         }
     }
 }
 
-/// The Resources tab: the gauges now, then today's apps by one measure.
-private struct ResourcesTab: View {
-    let resources: PopoverResources
-    @Binding var measure: ResourceMeasure
-    let grown: Bool
-    let open: (ResourceMeasure) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            if resources.fallback {
-                FallbackNotice()
-            }
-            if !resources.gauges.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(resources.gauges) { gauge in
-                        Button {
-                            open(gauge.measure)
-                        } label: {
-                            GaugeCard(gauge: gauge)
-                        }
-                        .buttonStyle(.plain)
-                        .help("\(gauge.reading.title) minute by minute in History")
-                    }
-                }
-            }
-            HStack {
-                Text("Today").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    .help("Today's resources, every app on every network")
-                Spacer()
-                if resources.measures.count > 1 {
-                    // The picker shows the measure listed, which stands in for one not shown.
-                    Picker("Measure", selection: Binding(get: { resources.measure }, set: { measure = $0 })) {
-                        ForEach(resources.measures) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
-                }
-            }
-            if resources.rows.isEmpty {
-                Text(resources.loaded ? "Nothing read yet today." : " ")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(resources.rows) { row in
-                ResourceRow(row: row, scale: resources.scale, color: resources.measure.color, grown: grown)
-            }
-            if resources.hiddenApps > 0 {
-                Text("+ \(resources.hiddenApps) more in History")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-/// One gauge now: what it reads, its value in the resource's color, and the used share.
+/// One gauge: its value in the resource's color, what it is of, and its last hour, or the used
+/// share for one that hardly moves. Picking it lists what is behind it.
 private struct GaugeCard: View {
     let gauge: PopoverResources.Gauge
+    let isPicked: Bool
+    let pick: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(gauge.reading.title.uppercased())
-                .font(.system(size: 9.5, weight: .semibold)).tracking(0.4).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Text(gauge.reading.value)
-                .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(gauge.measure.color)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary.opacity(0.6))
-                    Capsule().fill(gauge.measure.color)
-                        .frame(width: geo.size.width * CGFloat(gauge.reading.usedShare ?? 0))
+        Button(action: pick) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(gauge.measure.label).font(.caption).foregroundStyle(.secondary)
+                Text(gauge.value)
+                    .font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(gauge.measure.color)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(gauge.caption).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Group {
+                    if gauge.measure == .disk {
+                        ShareBar(share: gauge.usedShare ?? 0, color: gauge.measure.color).frame(height: 5)
+                    } else {
+                        Sparkline(shares: gauge.history, color: gauge.measure.color)
+                            .help("The last hour")
+                    }
                 }
+                .frame(height: 22)
+                .padding(.top, 4)
             }
-            .frame(height: 4)
-            .padding(.top, 3)
+            .padding(9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quinary, in: .rect(cornerRadius: 10))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(isPicked ? gauge.measure.color : .clear, lineWidth: 1.5)
+            }
+            .contentShape(.rect(cornerRadius: 10))
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quinary, in: .rect(cornerRadius: 8))
-        .contentShape(.rect(cornerRadius: 8))
+        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(gauge.reading.title)
-        .accessibilityValue(gauge.reading.value)
+        .accessibilityLabel(gauge.measure.label)
+        .accessibilityValue("\(gauge.value) \(gauge.caption)")
+        .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, pick)
     }
 }
 
-/// One app's measure today, with a bar in the resource's color.
+/// Shares from 0 to 1 as a line over its area, broken where one is missing.
+private struct Sparkline: View {
+    let shares: [Double?]
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let step = size.width / CGFloat(max(shares.count - 1, 1))
+            for run in shares.indices.split(whereSeparator: { shares[$0] == nil }) {
+                let points = run.map { index in
+                    CGPoint(
+                        x: CGFloat(index) * step,
+                        y: 1 + (size.height - 2) * (1 - CGFloat(min(1, max(0, shares[index] ?? 0)))))
+                }
+                guard let first = points.first, let last = points.last else { continue }
+                var line = Path()
+                line.addLines(points.count > 1 ? points : [first, CGPoint(x: first.x + 1, y: first.y)])
+                var area = line
+                area.addLine(to: CGPoint(x: last.x, y: size.height))
+                area.addLine(to: CGPoint(x: first.x, y: size.height))
+                context.fill(area, with: .color(color.opacity(0.18)))
+                context.stroke(line, with: .color(color), lineWidth: 1.5)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A bar filled to `share` of its width.
+private struct ShareBar: View {
+    let share: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary.opacity(0.6))
+                RoundedRectangle(cornerRadius: 2).fill(color)
+                    .frame(width: max(2, geo.size.width * CGFloat(min(1, max(0, share)))))
+            }
+        }
+    }
+}
+
+/// One app or folder in the list; a row with parts opens at a click.
 private struct ResourceRow: View {
     let row: PopoverResources.Row
     let scale: UInt64
     let color: Color
-    var grown = true
+    let isOpen: Bool
+    let toggle: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if row.parts.isEmpty {
+                label
+            } else {
+                Button(action: toggle) { label.contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(isOpen ? "Open" : "Closed")
+            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(row.parts, id: \.path) { part in
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: part.path)])
+                        } label: {
+                            HStack {
+                                Text(part.name).lineLimit(1).truncationMode(.middle)
+                                Spacer()
+                                Text(Format.bytes(part.bytes)).monospacedDigit()
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Show \(part.path) in Finder")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.leading, 34)
+            }
+        }
+    }
+
+    private var label: some View {
         HStack(spacing: 10) {
             RowIcon(icon: row.icon, tiled: true).frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(row.title).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(row.title).lineLimit(1).truncationMode(.middle)
+                    if !row.parts.isEmpty {
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Text(row.text).monospacedDigit().foregroundStyle(.secondary)
+                    Text(row.text).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                 }
                 .font(.callout)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary.opacity(0.6))
-                        RoundedRectangle(cornerRadius: 2).fill(color)
-                            .frame(width: max(2, geo.size.width * CGFloat(row.value) / CGFloat(max(scale, 1))))
-                    }
-                }
-                .frame(height: 4)
-                .scaleEffect(x: grown ? 1 : 0, anchor: .leading)
+                ShareBar(share: Double(row.value) / Double(max(scale, 1)), color: color).frame(height: 4)
             }
         }
+    }
+}
+
+/// What macOS itself uses, under the apps.
+private struct SystemLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "gearshape.2")
+            Text("macOS itself")
+            Spacer()
+            Text(text).monospacedDigit()
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .help("The window server, Spotlight, backups and the rest of macOS.")
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The disk before its first walk: what measuring takes, and the access it is better with.
+private struct DiskSetup: View {
+    let fullAccess: Bool
+    let failed: Bool
+    let measure: () -> Void
+    let openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if failed {
+                Label("The disk could not be measured. Try again.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            } else {
+                Text("See what takes up the disk").font(.system(size: 13, weight: .semibold))
+            }
+            Text(
+                "Soroband reads the size of every folder once, in the background, when nothing else needs the Mac. That can take 10 minutes or more, and starts over if you quit Soroband. After that, bringing it up to date takes seconds."
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            if fullAccess {
+                Button("Measure the Disk", action: measure).buttonStyle(.borderedProminent)
+            } else {
+                Text(
+                    "With Full Disk Access it also counts Documents, Photos and other apps’ data. It reads sizes, never what is in a file, and nothing leaves your Mac. macOS may ask to quit and reopen Soroband."
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Allow Full Disk Access…", action: openSettings).buttonStyle(.borderedProminent)
+                    Button("Measure Without It", action: measure)
+                }
+            }
+        }
+        .font(.callout)
+        .controlSize(.regular)
+    }
+}
+
+/// How far the first walk has come.
+private struct DiskProgress: View {
+    let found: UInt64
+    let used: UInt64
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ProgressView(value: Double(min(found, used)), total: Double(max(used, 1)))
+            Text("Measuring: \(Format.bytes(found)) of \(Format.bytes(used)) so far. You can close this.")
+                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// When the disk was last measured, and what was left out.
+private struct DiskAge: View {
+    let at: Date
+    let access: PopoverResources.Access
+    let updating: Bool
+    let measure: () -> Void
+    let openSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(updating ? "Updating…" : "Measured \(at.formatted(.relative(presentation: .named)))")
+                .foregroundStyle(.secondary)
+            Spacer()
+            if access == .missing {
+                Button("Count protected folders too…", action: openSettings).buttonStyle(.link)
+                    .help("Documents, Photos and other apps’ data are left out without Full Disk Access.")
+            } else if !updating {
+                Button(access == .given ? "Count protected folders now" : "Measure again", action: measure)
+                    .buttonStyle(.link)
+            }
+        }
+        .font(.caption)
     }
 }
 
@@ -313,200 +451,6 @@ extension ResourceMeasure {
     }
 }
 
-/// The tabs as equal parts of one full-width control. The system segmented control keeps
-/// its natural width on macOS 27, however wide its frame.
-private struct TabSwitcher: View {
-    @Binding var tab: PopoverView.Tab
-    let tabs: [PopoverView.Tab]
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(tabs, id: \.self) { item in
-                Button {
-                    tab = item
-                } label: {
-                    Text(item.rawValue)
-                        .font(.system(size: 12, weight: tab == item ? .semibold : .regular))
-                        .foregroundStyle(tab == item ? .primary : .secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .contentShape(.rect)
-                        .background {
-                            if tab == item {
-                                RoundedRectangle(cornerRadius: 7).fill(.quaternary)
-                                    .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == item ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .background(.quinary, in: .rect(cornerRadius: 9))
-    }
-}
-
-/// The current network, today's total on it, and today hour by hour.
-private struct HeroCard: View {
-    let content: PopoverContent
-    let grown: Bool
-
-    private var header: PopoverContent.Header { content.header }
-    private var color: Color { header.kind == nil ? .gray : NetworkColor.color(slot: header.slot) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                Image(systemName: header.kind?.symbol ?? unknownNetworkSymbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(color.gradient, in: .rect(cornerRadius: 8))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(header.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("↓ \(Format.speed(header.speed.rx))")
-                    Text("↑ \(Format.speed(header.speed.tx))")
-                }
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                let total = Format.numberAndUnit(header.today.total)
-                Text(total.number)
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                Text(total.unit)
-                    .font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
-                Spacer()
-                Text("today on\nthis network")
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-            }
-            .monospacedDigit()
-
-            HStack(spacing: 12) {
-                Text("↓ **\(Format.bytes(header.today.rx))** download")
-                Text("↑ **\(Format.bytes(header.today.tx))** upload")
-                Spacer(minLength: 4)
-                Text("all **\(Format.bytes(content.allNetworksToday))**")
-            }
-            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            .lineLimit(1)
-
-            // Flat until the hours are read, so the card keeps its height and the bars grow in.
-            HourBeads(
-                hours: content.hours.isEmpty ? Array(repeating: nil, count: 24) : content.hours, color: color,
-                grown: grown)
-            HourAxis(start: content.todayStart, count: content.hours.isEmpty ? 24 : content.hours.count)
-        }
-        .padding(14)
-        .background {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(
-                    LinearGradient(
-                        colors: [color.opacity(0.26), color.opacity(0.07)], startPoint: .topLeading,
-                        endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: 14).strokeBorder(color.opacity(0.35))
-        }
-    }
-
-    private var subtitle: String {
-        guard let kind = header.kind else { return "Waiting to identify the network" }
-        guard let since = header.connectedSince else { return kind.label }
-        return "\(kind.label) · joined at \(since.formatted(date: .omitted, time: .shortened))"
-    }
-}
-
-/// Today's hours as bars in the network's color; hours still to come are flat, and the hour in
-/// progress is ringed.
-private struct HourBeads: View {
-    let hours: [UInt64?]
-    let color: Color
-    let grown: Bool
-
-    static let height: CGFloat = 30
-
-    var body: some View {
-        let peak = Double(max(hours.compactMap { $0 }.max() ?? 1, 1))
-        let current = hours.lastIndex { $0 != nil }
-        HStack(alignment: .bottom, spacing: 3) {
-            ForEach(hours.indices, id: \.self) { hour in
-                if let bytes = hours[hour] {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(color.opacity(0.9))
-                        .frame(height: max(3, Double(bytes) / peak * Self.height))
-                        .scaleEffect(y: grown ? 1 : 0.1, anchor: .bottom)
-                        .overlay {
-                            if hour == current {
-                                RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(0.6), lineWidth: 1.5)
-                                    .padding(-2.5)
-                            }
-                        }
-                        .help("\(Format.bytes(bytes))")
-                } else {
-                    RoundedRectangle(cornerRadius: 2).fill(.quaternary).frame(height: 3)
-                }
-            }
-        }
-        .frame(height: Self.height, alignment: .bottom)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Today hour by hour")
-        .accessibilityValue(accessibilityValue)
-    }
-
-    /// The hour in progress and the busiest hour, as the bars show them.
-    private var accessibilityValue: String {
-        let known = hours.enumerated().compactMap { hour, bytes in bytes.map { (hour, $0) } }
-        guard let current = known.last, let busiest = known.max(by: { $0.1 < $1.1 }) else { return "Not read yet" }
-        return
-            "\(Format.bytes(current.1)) this hour; busiest so far: hour \(busiest.0 + 1) of the day, \(Format.bytes(busiest.1))"
-    }
-}
-
-/// Hour labels under the beads: the day's start, every six hours, and its last hour.
-private struct HourAxis: View {
-    let start: Date?
-    /// Hours in the day: 24, or 23 and 25 on the days clocks change.
-    let count: Int
-
-    var body: some View {
-        let offsets = [0, 6, 12, 18, count - 1]
-        HStack {
-            ForEach(offsets, id: \.self) { offset in
-                Text(label(offset))
-                if offset != offsets.last { Spacer() }
-            }
-        }
-        .font(.system(size: 9.5)).foregroundStyle(.tertiary).monospacedDigit()
-    }
-
-    private func label(_ offset: Int) -> String {
-        guard let start else { return "" }
-        return start.addingTimeInterval(TimeInterval(offset * 3600)).formatted(.dateTime.hour())
-    }
-}
-
-/// The last 7 days as small bars, today brightest.
-private struct WeekSpark: View {
-    let week: [UInt64]
-
-    var body: some View {
-        let peak = Double(max(week.max() ?? 1, 1))
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<7, id: \.self) { day in
-                let bytes = week.indices.contains(day) ? week[day] : 0
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(day == 6 ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary.opacity(0.6)))
-                    .frame(width: 4, height: max(3, Double(bytes) / peak * 20))
-            }
-        }
-        .frame(height: 20, alignment: .bottom)
-    }
-}
-
 /// A rounded tile that lights up under the pointer, for the footer's buttons.
 private struct FooterButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -530,28 +474,6 @@ private struct Hovering<Content: View>: View {
     }
 }
 
-/// Offered while the current Wi‑Fi is known by its router.
-private struct LocationPrompt: View {
-    let allow: () -> Void
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "location.fill").foregroundStyle(.yellow)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Show Wi‑Fi names").font(.caption.weight(.semibold))
-                Text("macOS shares the network's name only with Location access. Nothing leaves your Mac.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Button("Allow…", action: allow).buttonStyle(.borderedProminent).controlSize(.small)
-        }
-        .padding(10)
-        .background(.yellow.opacity(0.1), in: .rect(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.yellow.opacity(0.3)))
-    }
-}
-
 private struct NoticeView: View {
     let notice: PopoverContent.Notice
 
@@ -559,8 +481,8 @@ private struct NoticeView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(notice.title).font(.caption.weight(.semibold))
+                Text(notice.detail).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -569,9 +491,11 @@ private struct NoticeView: View {
         .background(.orange.opacity(0.1), in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.3)))
     }
+}
 
-    private var title: String {
-        switch notice {
+extension PopoverContent.Notice {
+    var title: String {
+        switch self {
         case .perAppOff: "Counting totals only"
         case .degraded: "Per-app counts look low"
         case .overcount: "Per-app counts exceed the network"
@@ -579,8 +503,8 @@ private struct NoticeView: View {
         }
     }
 
-    private var detail: String {
-        switch notice {
+    var detail: String {
+        switch self {
         case .perAppOff:
             "This macOS version reports connections in a layout Soroband does not know yet, so only the network's totals are counted."
         case .degraded:
@@ -589,46 +513,6 @@ private struct NoticeView: View {
             "Apps and local-network traffic came to more than what crossed the network. The per-app numbers may be wrong."
         case .failed:
             "The meter stopped, or the usage database could not be opened. Quit and reopen Soroband."
-        }
-    }
-}
-
-struct UsageRow: View {
-    /// A row's height with the 9 pt between rows, for sizing a list that scrolls.
-    static let height: CGFloat = 40
-
-    let row: PopoverContent.Row
-    /// Bytes that fill the full bar width.
-    let scale: UInt64
-    var grown = true
-
-    var body: some View {
-        HStack(spacing: 10) {
-            RowIcon(icon: row.icon, tiled: true).frame(width: 24, height: 24)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(row.title).lineLimit(1)
-                    if let subtitle {
-                        Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                    Text(Format.bytes(row.bytes.total)).monospacedDigit().foregroundStyle(.secondary)
-                }
-                .font(.callout)
-                SegmentedBar(segments: row.segments, scale: scale)
-                    .frame(height: 4)
-                    .scaleEffect(x: grown ? 1 : 0, anchor: .leading)
-            }
-        }
-        .help("↓ \(Format.bytes(row.bytes.rx))   ↑ \(Format.bytes(row.bytes.tx))")
-    }
-
-    private var subtitle: String? {
-        switch row.subtitle {
-        case nil: nil
-        case .connected: "Connected"
-        case .neverUsed: "Never used"
-        case .lastUsed(let date): "Last used \(date.formatted(.relative(presentation: .named)))"
         }
     }
 }

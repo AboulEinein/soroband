@@ -30,7 +30,7 @@ What a flow's bytes are credited to: the outermost `.app` bundle of the process,
 _Avoid_: process (a process is credited to an app; several processes can share one)
 
 **macOS & Services**:
-The one app that groups the processes from macOS's own system directories. For internet bytes it also holds the simulated OS inside an iOS Simulator runtime; for resources it leaves out the helpers of a responsible app.
+The one app that groups the processes from macOS's own system directories. For internet bytes it also holds the simulated OS inside an iOS Simulator runtime; for resources it leaves out the helpers of a responsible app. The popover shows it under the list as "macOS itself", not as a row.
 _Avoid_: system, daemons
 
 **Responsible app**:
@@ -119,7 +119,7 @@ One resource as History and the popover list apps by it: CPU time, average footp
 _Avoid_: metric, resource type
 
 **Gauge**:
-A system gauge as a view shows it now, read as the Show setting says: in the popover's Resources tab, a menu bar reading, and the minute chart's lines.
+A system gauge as a view shows it now, read as the Show setting says: in the popover, a menu bar reading, and the minute chart's lines.
 
 **Show setting**:
 How each resource reads, one setting per resource for every view: CPU as a percent or in cores; memory as used, free or pressure, as an amount or a percent; disk as used or free on a picked volume, as an amount or a percent (`resource_cpu`, `resource_memory`, `resource_memory_unit`, `resource_disk`, `resource_disk_unit`, `resource_disk_volume`).
@@ -213,7 +213,7 @@ How far the apps' sum falls below the interface bytes. Mostly packet headers and
 _Avoid_: overhead (alone)
 
 **Other / overhead**:
-The row of the popover's and History's app lists that shows the gap, always and without a verdict. Local-network bytes never show in it, but their packet headers and acknowledgements do: a large LAN transfer leaves roughly 8–10% of its size there.
+The row of History's app list that shows the gap, always and without a verdict. Local-network bytes never show in it, but their packet headers and acknowledgements do: a large LAN transfer leaves roughly 8–10% of its size there.
 
 **Local-network bytes**:
 Bytes of flows the kernel marks local (`Snapshot::local`): LAN traffic such as Time Machine, AirPlay or a NAS. They cross the interfaces but are not internet traffic, so they are never usage: each poll takes them off the interface bytes it stores, and the self-check counts them as explained. Their packet headers and acknowledgements are not flow bytes, so they stay in the interface bytes.
@@ -256,18 +256,19 @@ _Avoid_: logo, app icon (the icon in Finder and the Dock)
 Interface bytes per second, down and up, over the last poll.
 
 **Popover**:
-The panel the menu bar item opens: hero card, Apps, Networks and Resources tabs, footer with the History card. The Resources tab shows the gauges now and today's apps by one measure.
+The panel the menu bar item opens: a gauge each for CPU, memory and disk, the list behind the one picked, and a footer with the network line, History, Settings and Quit.
 
-**Hero card**:
-The popover's top card, tinted with the current network's color: name, kind, when the Mac joined it, live speed, today's total, down/up split, today on all networks, and today's hours as bars.
-_Avoid_: network card, header (its name in `PopoverContent`)
+**Now list**:
+What each app uses while the popover is open, metered by the UI process apart from the engine and kept nowhere. Beside it stands the Today list, from the stored usage.
 
-**History card**:
-The popover's entry to History: this month and the last 7 days on the network History opens on (the current one while the Apps tab shows only it, every network otherwise).
-_Avoid_: History button
+**Space list**:
+What takes up the start-up disk, from the disk table: the popover's list under the disk gauge unless "Read and written" is picked.
+
+**Network line**:
+The popover's footer: the current network's name and today's bytes on it, with a warning sign while the engine is in interface-only mode or the self-check is degraded or overcount.
 
 **Notice**:
-The line above the popover's tabs when the engine has failed ("Not counting"), the engine is in interface-only mode, or the self-check is degraded or overcount.
+The line above the popover's gauges when the engine has failed ("Not counting").
 
 **History window**:
 The window for usage over a range, by network and app: headline card, Where it went (share by network), usage chart, apps and heatmap. A measure picker turns the whole page to one resource, on the Mac rather than a network. It is a window of the UI process.

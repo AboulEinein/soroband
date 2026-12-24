@@ -6,6 +6,11 @@ if let flag = CommandLine.arguments.firstIndex(of: FinderIcon.writerFlag) {
     exit(FinderIcon.runWriter(Array(CommandLine.arguments[(flag + 1)...])))
 }
 
+// The popover starts the executable to measure the disk (`DiskMeasuring`).
+if let flag = CommandLine.arguments.firstIndex(of: DiskMeasuring.flag) {
+    exit(DiskMeasuring.run(Array(CommandLine.arguments[(flag + 1)...])))
+}
+
 #if DEBUG
 Core.isolateTestHost()
 #endif

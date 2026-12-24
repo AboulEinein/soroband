@@ -30,8 +30,6 @@ struct SnapshotTests {
         }
     }
 
-    /// A day like the popover mockup's: Home-5G with seven apps and two more, iPhone used too,
-    /// Office known but never used.
     static let registry = [
         RegisteredNetwork(id: 1, key: "wifi:Home-5G", name: "Home-5G", kind: .wifi, lastUsed: nil),
         RegisteredNetwork(id: 2, key: "wifi:iPhone", name: "iPhone", kind: .hotspot, lastUsed: nil),
@@ -39,44 +37,7 @@ struct SnapshotTests {
     ]
     static let home = Network(id: 1, key: "wifi:Home-5G", name: "Home-5G", kind: .wifi)
 
-    static let today: Today = {
-        func app(_ network: Int64, _ id: String, _ name: String, _ megabytes: Double) -> Today.AppUsage {
-            let bytes = UInt64(megabytes * 1_000_000)
-            return .init(network: network, id: id, name: name, rx: bytes * 4 / 5, tx: bytes / 5)
-        }
-        return Today(
-            networks: [
-                .init(
-                    network: 1, apps: ByteCounts(rx: 890_000_000, tx: 120_000_000),
-                    interfaces: ByteCounts(rx: 893_600_000, tx: 203_800_000)),
-                .init(
-                    network: 2, apps: ByteCounts(rx: 300_000_000, tx: 60_000_000),
-                    interfaces: ByteCounts(rx: 330_000_000, tx: 70_000_000)),
-            ],
-            apps: [
-                app(1, "/Applications/Safari.app", "Safari", 420.3),
-                app(1, "process:huddle", "huddle", 202.8),
-                app(1, "/System/Applications/Music.app", "Music", 135.9),
-                app(1, "/System/Applications/Messages.app", "Messages", 114),
-                app(1, "macOS & Services", "macOS & Services", 62.8),
-                app(1, "/System/Applications/Mail.app", "Mail", 39.4),
-                app(1, "/usr/bin/curl", "curl", 20),
-                app(1, "process:git", "git", 9),
-                app(1, "process:ssh", "ssh", 5.8),
-                app(2, "/Applications/Safari.app", "Safari", 250),
-                app(2, "/System/Applications/Mail.app", "Mail", 110),
-            ])
-    }()
-
-    /// 21:30 local time on 2026-10-27, and the day's hours before it on Home-5G: quiet at night,
-    /// busy through the day; the hour in progress comes from the live total.
     static let now = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 27, hour: 21, minute: 30))!
-    static let summary = PopoverSummary(
-        todayStart: Calendar.current.startOfDay(for: now),
-        storedHours: [4, 2, 1, 1, 0, 1, 3, 12, 40, 80, 100, 74, 52, 60, 96, 122, 84, 70, 52, 60, 34, 0, 0, 0]
-            .map { UInt64($0) * 1_000_000 },
-        week: [6.1, 8.4, 7.2, 9.8, 8.8, 10.4, 1.5].map { UInt64($0 * 1_000_000_000) },
-        month: 62_300_000_000)
 
     static let status = EngineStatus(
         networkID: 1,
@@ -87,57 +48,111 @@ struct SnapshotTests {
         speed: ByteCounts(rx: 137_000, tx: 42_000))
 
     func popover(
-        _ tab: PopoverView.Tab, allNetworks: Bool = false, status: EngineStatus = status, current: Network = home,
-        locationAllowed: Bool = true
+        _ selection: PopoverSelection = PopoverSelection(), status: EngineStatus = status, current: Network = home,
+        locationAllowed: Bool = true, disk: DiskSpace? = nil, canReadAll: Bool = true, openRow: String? = nil
     ) -> some View {
         let content = PopoverContent.make(
-            status: status, today: Self.today, registry: Self.registry, current: current,
-            // 18:00 local time on 2026-10-27.
-            connectedSince: Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 27, hour: 18)),
-            allNetworks: allNetworks, locationAllowed: locationAllowed, summary: Self.summary, now: Self.now)
+            status: status, registry: Self.registry, current: current, locationAllowed: locationAllowed)
+        let reading = ResourceNow(
+            seconds: 2, fallback: false,
+            apps: Self.resourceApps.map { app in
+                var sum = app.sum
+                sum.cpu /= 300
+                return .init(id: app.id, name: app.name, sum: sum)
+            })
+        let today = ResourceHistoryData(
+            firstHour: 0, total: .zero, previous: nil, bars: [], apps: Self.resourceApps, busiestDay: nil, days: 1,
+            heatmap: [])
+        let minute = Int64(Self.now.timeIntervalSince1970) / 60
+        let minutes = MinuteRecord(
+            firstMinute: nil,
+            // Ten minutes asleep in the middle.
+            minutes: (1...60).filter { !(25..<35).contains($0) }.map { back in
+                .init(
+                    start: (minute - Int64(back)) * 60, cpuBusy: 0.25 + 0.2 * sin(Double(back) / 4),
+                    memoryUsed: 26_000_000_000 - UInt64(back) * 80_000_000, memoryLevel: 60, pressure: 1,
+                    volumeFree: 212_000_000_000, volumeSize: 994_000_000_000)
+            })
+        let resources = PopoverResources.make(
+            settings: .default, gauges: Self.gauges, selection: selection, reading: reading, today: today,
+            minutes: minutes, disk: disk, canReadAll: canReadAll, cores: 12, now: Self.now)
         return PopoverView(
-            content: content, tab: .constant(tab), allNetworks: .constant(allNetworks), animatesOpen: false
+            content: content, resources: resources, selection: .constant(selection), openRow: openRow
         )
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    @Test func popoverApps() throws {
-        try Snapshot.verify(popover(.apps), named: "popover-apps")
-    }
-
-    @Test func popoverAppsOnAllNetworks() throws {
-        try Snapshot.verify(popover(.apps, allNetworks: true), named: "popover-apps-all-networks")
-    }
-
-    /// Home-5G before Location access: known by its router and named "Wi-Fi".
-    @Test func popoverAsksForLocation() throws {
-        let byRouter = Network(id: 1, key: "wifi-router:2:0:0:1:2:3", name: "Wi-Fi", kind: .wifi)
-        try Snapshot.verify(
-            popover(.apps, current: byRouter, locationAllowed: false), named: "popover-asks-for-location")
-    }
-
-    @Test func popoverNetworks() throws {
-        try Snapshot.verify(popover(.networks), named: "popover-networks")
-    }
-
-    @Test func popoverNetworksScrollPastEight() throws {
-        let many = (1...12).map {
-            RegisteredNetwork(id: Int64($0), key: "wifi:n\($0)", name: "Network \($0)", kind: .wifi, lastUsed: nil)
+    static func disk(measured: Bool = true, measuring: Bool = false, refreshed: Date? = .now - 200) -> DiskSpace {
+        func row(
+            _ id: String, _ name: String, _ kind: DiskSpace.Row.Kind, _ gigabytes: UInt64,
+            _ parts: [DiskSpace.Part] = []
+        )
+            -> DiskSpace.Row
+        {
+            .init(id: id, name: name, kind: kind, bytes: gigabytes * 1_000_000_000, parts: parts)
         }
-        let content = PopoverContent.make(
-            status: Self.status, today: Self.today, registry: many, current: Self.home, connectedSince: nil,
-            allNetworks: false)
-        let view = PopoverView(content: content, tab: .constant(.networks), allNetworks: .constant(false))
-            .background(Color(nsColor: .windowBackgroundColor))
-        try Snapshot.verify(view, named: "popover-networks-scroll")
+        func part(_ name: String, _ gigabytes: UInt64) -> DiskSpace.Part {
+            .init(name: name, path: "/\(name)", bytes: gigabytes * 1_000_000_000)
+        }
+        return DiskSpace(
+            measured: measured, measuring: measuring, fullAccess: true,
+            refreshed: refreshed.map { Int64($0.timeIntervalSince1970) }, found: 310_000_000_000,
+            used: 782_000_000_000,
+            rows: [
+                row(
+                    "/Applications/Docker.app", "Docker", .app, 214,
+                    [part("~/Library/Containers/com.docker.docker", 212), part("The app itself", 2)]),
+                row("iOS Simulator", "iOS Simulator", .system, 131),
+                row("unseen", "Snapshots and unreadable", .unseen, 107),
+                row("/Users/me/code", "~/code", .folder, 88, [part("~/code/one", 50), part("~/code/two", 30)]),
+                row("macOS", "macOS", .system, 61),
+                row("/Applications/Xcode.app", "Xcode", .app, 44),
+                row("/Users/me/Movies", "~/Movies", .folder, 21),
+            ])
     }
 
-    @Test func popoverDegraded() throws {
-        let s = Self.status
-        let degraded = EngineStatus(
-            networkID: 1, todayNetworkApps: s.todayNetworkApps, todayNetworkInterfaces: s.todayNetworkInterfaces,
-            todayApps: s.todayApps, todayInterfaces: s.todayInterfaces, speed: s.speed, check: .degraded)
-        try Snapshot.verify(popover(.apps, status: degraded), named: "popover-degraded")
+    @Test func popoverCPU() throws {
+        try Snapshot.verify(popover(), named: "popover-cpu")
+    }
+
+    @Test func popoverMemoryToday() throws {
+        try Snapshot.verify(popover(.init(measure: .memory, today: true)), named: "popover-memory-today")
+    }
+
+    @Test func popoverDiskSpace() throws {
+        try Snapshot.verify(
+            popover(.init(measure: .disk), disk: Self.disk(), openRow: "/Applications/Docker.app"),
+            named: "popover-disk")
+    }
+
+    @Test func popoverDiskReadAndWritten() throws {
+        try Snapshot.verify(popover(.init(measure: .disk, activity: true)), named: "popover-disk-activity")
+    }
+
+    @Test func popoverDiskAsksBeforeItMeasures() throws {
+        try Snapshot.verify(
+            popover(.init(measure: .disk), disk: Self.disk(measured: false), canReadAll: false),
+            named: "popover-disk-setup")
+    }
+
+    @Test func popoverDiskShowsWhatTheFirstWalkFound() throws {
+        try Snapshot.verify(
+            popover(.init(measure: .disk), disk: Self.disk(measured: false, measuring: true)),
+            named: "popover-disk-measuring")
+    }
+
+    /// Home-5G before Location access, known by its router and named "Wi-Fi", with per-app counts
+    /// that look low.
+    @Test func popoverNetworkLineAsksForLocationAndWarns() throws {
+        let byRouter = Network(id: 1, key: "wifi-router:2:0:0:1:2:3", name: "Wi-Fi", kind: .wifi)
+        let status = EngineStatus(
+            networkID: 1, todayNetworkInterfaces: Self.status.todayNetworkInterfaces, check: .degraded)
+        try Snapshot.verify(
+            popover(status: status, current: byRouter, locationAllowed: false), named: "popover-asks-for-location")
+    }
+
+    @Test func popoverSaysWhenItStoppedCounting() throws {
+        try Snapshot.verify(popover(status: EngineStatus(state: .failed)), named: "popover-failed")
     }
 
     @Test func settingsGeneral() throws {
@@ -363,7 +378,7 @@ struct SnapshotTests {
         let minute: UInt64 = 60_000_000_000
         let named: [(String, String, UInt64)] = [
             ("/Applications/Xcode.app", "Xcode", 72), ("/Applications/Safari.app", "Safari", 38),
-            ("macos", "macOS & Services", 31), ("/Applications/zoom.us.app", "Zoom", 24),
+            ("macOS & Services", "macOS & Services", 31), ("/Applications/zoom.us.app", "Zoom", 24),
             ("/Applications/Claude.app", "Claude", 9),
         ]
         let others = (1...41).map { ("process:/usr/bin/tool\($0)", "tool\($0)", UInt64(1)) }
@@ -376,23 +391,6 @@ struct SnapshotTests {
                     peak: minutes * 50_000_000))
         }
     }()
-
-    @Test func popoverResources() throws {
-        let content = PopoverContent.make(
-            status: Self.status, today: Self.today, registry: Self.registry, current: Self.home,
-            connectedSince: Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 27, hour: 18)),
-            allNetworks: false, locationAllowed: true, summary: Self.summary, now: Self.now)
-        let today = ResourceHistoryData(
-            firstHour: 0, total: .zero, previous: nil, bars: [], apps: Self.resourceApps, busiestDay: nil, days: 1,
-            heatmap: [])
-        let resources = PopoverResources.make(settings: .default, gauges: Self.gauges, measure: .cpu, today: today)
-        let view = PopoverView(
-            content: content, tab: .constant(.resources), allNetworks: .constant(false), resources: resources,
-            animatesOpen: false
-        )
-        .background(Color(nsColor: .windowBackgroundColor))
-        try Snapshot.verify(view, named: "popover-resources")
-    }
 
     @Test func settingsResources() throws {
         let view = ResourceSettingsView(
@@ -514,8 +512,8 @@ struct SnapshotTests {
             asked.insert($0)
             return Self.fixedIcon(forPath: $0)
         }
-        _ = try #require(Snapshot.render(popover(.apps), size: nil))
-        let popoverApps = Set(Self.today.apps.map(\.id).filter { $0.hasPrefix("/") })
+        _ = try #require(Snapshot.render(popover(), size: nil))
+        let popoverApps = Set(Self.resourceApps.prefix(5).map(\.id).filter { $0.hasPrefix("/") })
         #expect(popoverApps.isSubset(of: asked), "popover: \(popoverApps.subtracting(asked).sorted())")
         // The popover's icons are cached; History must ask for its own.
         AppIcons.clear()
@@ -529,7 +527,7 @@ struct SnapshotTests {
     /// fails on another.
     @Test func renderingIgnoresTheDisplayColorSpace() throws {
         let spaces: [NSColorSpace] = [.sRGB, .displayP3, .adobeRGB1998]
-        let images = try spaces.map { try #require(Snapshot.render(popover(.apps), size: nil, windowColorSpace: $0)) }
+        let images = try spaces.map { try #require(Snapshot.render(popover(), size: nil, windowColorSpace: $0)) }
         for (space, image) in zip(spaces, images) {
             #expect(image.colorSpace == Snapshot.colorSpace.cgColorSpace, "rendered in \(space.localizedName ?? "?")")
             #expect(
