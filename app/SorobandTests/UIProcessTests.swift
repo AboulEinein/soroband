@@ -18,7 +18,7 @@ struct UIProcessTests {
         menuBarLayout: .default, resetHour: 0, current: nil, connectedSince: nil)
 
     /// A stand-in that prints `events` once started, then logs what it reads. With `stateAnswer`,
-    /// it answers each `dumpState` with it after `answerDelay` seconds. With `firstStopsReading`,
+    /// it answers each `dumpState` with it once `releaseAnswers` is called. With `firstStopsReading`,
     /// the first one started closes its standard input, then says it is ready and stays alive, as a
     /// UI process that hung or is dying. Closed first, so every write after `ready` fails: closed
     /// after, a write made in between lands in the pipe and nothing finds the process stalled.
@@ -27,11 +27,12 @@ struct UIProcessTests {
         let log: URL
         /// Made by the first one started (once its signal handling is set, where it has any).
         let started: URL
+        private let released: URL
         /// An event to answer each request whose line contains the key.
         private let answers: [String: String]
 
         init(
-            events: [UIEvent] = [.ready], stateAnswer: String? = nil, answerDelay: Double = 0,
+            events: [UIEvent] = [.ready], stateAnswer: String? = nil,
             firstStopsReading: Bool = false, firstExitsBeforeReady: Bool = false,
             firstSaysReadyAfterItExits: Bool = false, answers: [String: UIEvent] = [:]
         ) throws {
@@ -40,6 +41,7 @@ struct UIProcessTests {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             script = directory.appending(path: "Soroband")
             log = directory.appending(path: "requests.log")
+            released = directory.appending(path: "released")
             let lines = try events.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
             started = directory.appending(path: "started")
             let stopsReading = """
@@ -70,17 +72,19 @@ struct UIProcessTests {
             \(firstStopsReading ? stopsReading : "")
             \(firstExitsBeforeReady ? exitsBeforeReady : "")
             \(lines.map { "echo '\($0)'" }.joined(separator: "\n"))
-            \(reader(stateAnswer: stateAnswer, delay: answerDelay))
+            \(reader(stateAnswer: stateAnswer))
             """.write(to: script, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         }
 
-        private func reader(stateAnswer: String?, delay: Double) throws -> String {
+        private func reader(stateAnswer: String?) throws -> String {
             guard stateAnswer != nil || !answers.isEmpty else { return "exec cat > '\(log.path)'" }
             var cases = answers.map { "*\($0.key)*) echo '\($0.value)' ;;" }
             if let stateAnswer {
                 let answer = String(decoding: try JSONEncoder().encode(UIEvent.debugState(stateAnswer)), as: UTF8.self)
-                cases.append("*dumpState*) (sleep \(delay); echo '\(answer)') & ;;")
+                // Ends also once the test is over and its directory gone, so no loop outlives it.
+                let wait = "while [ ! -e '\(released.path)' ] && [ -e '\(script.path)' ]; do sleep 0.02; done"
+                cases.append("*dumpState*) (\(wait); echo '\(answer)') & ;;")
             }
             return """
                 while IFS= read -r line; do
@@ -89,6 +93,8 @@ struct UIProcessTests {
                 done
                 """
         }
+
+        func releaseAnswers() { FileManager.default.createFile(atPath: released.path, contents: nil) }
 
         /// The requests read so far.
         var requests: [UIRequest] {
@@ -250,12 +256,14 @@ struct UIProcessTests {
     }
 
     @Test func aDebugStateAnswerReachesTheLatestRequestPastAnEarlierOnesTimeout() async throws {
-        // Each answer comes 0.45 s after its request, past the 0.4 s wait; the second request,
-        // made 0.2 s after the first, still waits when the first one's wait runs out.
-        let standIn = try StandIn(stateAnswer: #"{"pid":1}"#, answerDelay: 0.45)
+        // Both requests go out in one step, the first with a short wait and the second with a long
+        // one, and the answers come only after the first one's wait has run out, so a slow Mac
+        // changes nothing.
+        let standIn = try StandIn(stateAnswer: #"{"pid":1}"#)
+        defer { standIn.releaseAnswers() }
         let ui = UIProcess(
             executableURL: standIn.script, snapshot: { Self.snapshot }, handle: { _ in },
-            debugStateWait: .milliseconds(400))
+            debugStateWait: .milliseconds(50))
         defer { ui.stop() }
         ui.send(.showSettings(tab: nil))
         try await until { ui.phase == .ready }
@@ -263,8 +271,10 @@ struct UIProcessTests {
         var first: String?? = .none
         var second: String?? = .none
         ui.debugState { first = .some($0) }
-        try await Task.sleep(for: .milliseconds(200))
+        ui.debugStateWait = .seconds(60)
         ui.debugState { second = .some($0) }
+        try await Task.sleep(for: .milliseconds(300))
+        standIn.releaseAnswers()
         try await until { second != nil }
         #expect(first == .some(nil), "a newer request takes over from the first")
         #expect(second == .some(#"{"pid":1}"#), "the first request's timeout must not end the second's wait")

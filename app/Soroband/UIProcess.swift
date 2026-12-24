@@ -209,7 +209,7 @@ final class UIProcess {
     var lingerDelay: Duration? {
         didSet { linger?.delay = lingerDelay }
     }
-    private let debugStateWait: Duration
+    var debugStateWait: Duration
     private let executableURL: URL?
     private let snapshot: @MainActor () -> UISnapshot
     private let handle: @MainActor (UIEvent) -> Void
