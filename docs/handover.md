@@ -4,7 +4,7 @@ Where the project stands. Keep it to about a page: replace what is out of date, 
 
 ## Current state
 
-- **Built and merged:** M0 to M9 ([`plan.md`](plan.md), the ledger): per-app internet metering, network identity, storage, the menu bar item, the popover (three gauges and the list behind each, what takes up the disk included), History, the Dynamic Island, and per-app CPU, memory, disk and energy (schema version 5).
+- **Built and merged:** M0 to M10 ([`plan.md`](plan.md), the ledger): per-app internet metering, network identity, storage, the menu bar item, the popover (three gauges and the list behind each, what takes up the disk included), History, the Dynamic Island, and per-app CPU, memory, disk and energy, and warnings about them (schema version 5).
 - **Not released.** v0.1.0's workflow and DMG are ready; the tag waits for M7's hand checklist and the user's approval.
 - **Processes:** the menu bar process (AppKit) meters and draws the menu bar item; a UI process of the same binary holds the popover, Settings and History, and quits after `ui_linger`.
 
@@ -15,7 +15,7 @@ The product is moving from network use to the performance of the Mac: CPU, memor
 ## Next action
 
 1. **Attribution:** rows that expand: an app into the tools it started (`node`, `java`), and "macOS & Services" into its processes.
-2. **Warnings:** M10 is in review; a week of daily use then says whether they come too often.
+2. **Warnings:** a week of daily use says whether they come too often.
 
 Waiting for the user: the [hand checklists](hand-checklists.md), and whether History opening in 363–416 ms with no UI process running, over M4's 300 ms, is acceptable.
 
