@@ -1,6 +1,6 @@
 # Install Soroband (for coding agents)
 
-You are installing Soroband, a macOS menu bar app that meters internet usage per app and per network, on the user's Mac. Follow these steps in order. Run commands yourself; ask the user only where a step says so.
+You are installing Soroband, a macOS menu bar app that shows what each app uses (CPU, memory, disk space and internet data, per network), on the user's Mac. Follow these steps in order. Run commands yourself; ask the user only where a step says so.
 
 There are two routes:
 
@@ -14,7 +14,7 @@ There are two routes:
 | macOS 14 or later | `sw_vers -productVersion` | Stop: Soroband cannot run on this Mac. |
 | Is Soroband installed already? | `ls -d /Applications/Soroband.app` | If it is, ask the user whether they want it updated, and go to [Updating](#updating) instead. |
 
-Per-app counting needs macOS 27; on macOS 14 to 26 Soroband counts each network's total only. Tell the user before installing on such a Mac.
+Counting internet data per app needs macOS 27; on macOS 14 to 26 Soroband counts each network's total only. Tell the user before installing on such a Mac.
 
 Ask the user which route they want, recommending the release unless they prefer to build it themselves. Then follow section 2 or section 3.
 
@@ -121,6 +121,8 @@ Ask the user to:
 3. Check that Settings › General › Wi‑Fi names reads **Allowed: Wi‑Fi networks show their names**.
 
 If it reads **Not allowed: Wi‑Fi networks show as “Wi‑Fi”** with an **Open Location Settings…** button, the user denied it earlier or Location Services is off: that button opens System Settings › Privacy & Security › Location Services, where the user turns on Location Services and Soroband.
+
+Two more permissions are optional, and Soroband offers each when it first has a use for it; do not set them up now. Full Disk Access lets the popover's Disk list count protected folders (Documents, Downloads, Photos, other apps' containers). Notifications carry its warnings.
 
 ## Updating
 
