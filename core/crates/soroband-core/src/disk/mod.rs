@@ -22,6 +22,7 @@ use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 /// The volume user data is on; paths in a [`Table`] are under it.
@@ -93,7 +94,8 @@ impl Table {
                     bytes: parts.next()?.parse().ok()?,
                     entries: parts.next()?.parse().ok()?,
                 };
-                Some((parts.next()?.to_owned(), folder))
+                let path = parts.next()?;
+                is_plain(path).then(|| (path.to_owned(), folder))
             })
             .collect::<Option<Folders>>()?;
         Some(Self {
@@ -111,7 +113,6 @@ impl Table {
     fn save(&self, dir: &Path) -> io::Result<()> {
         use std::fmt::Write as _;
         use std::io::Write as _;
-        use std::os::unix::fs::OpenOptionsExt;
         let mut text = format!(
             "{VERSION}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             self.walked,
@@ -162,6 +163,15 @@ impl Table {
     }
 }
 
+/// Whether `path` is one a walk could have written: under the volume, step by step, and naming
+/// nothing protected. A refresh reads the table's folders with Full Disk Access, and any of the
+/// user's processes can write the table.
+fn is_plain(path: &str) -> bool {
+    path.is_empty()
+        || !path.split('/').any(|step| matches!(step, "" | "." | ".."))
+            && !scan::names_protected(path)
+}
+
 /// Measures the disk and saves the table in `dir`: a refresh when one is enough, else, when
 /// `may_walk`, the whole disk. A first walk saves what it has every few seconds. Does nothing
 /// while another process measures.
@@ -171,7 +181,14 @@ impl Table {
 pub fn measure(dir: &Path, may_walk: bool) -> io::Result<()> {
     std::fs::create_dir_all(dir)?;
     // Held until this returns.
-    let lock = File::create(dir.join(LOCK_NAME))?;
+    // Never through a link, and never emptied: it may have been swapped for another file.
+    let lock = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(dir.join(LOCK_NAME))?;
     if !take_lock(&lock) {
         return Ok(());
     }

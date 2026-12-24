@@ -449,3 +449,36 @@ fn a_refresh_without_full_disk_access_leaves_protected_folders_alone() {
     assert_eq!(mib(folders["Users/me/Documents"]), 2);
     assert_eq!(mib(folders["Users/me/Library/Containers/app"]), 2);
 }
+
+/// Any of the user's processes can write the table, and a refresh follows it with Soroband's Full
+/// Disk Access: it must not be led into a protected folder, whose folders' names it would save.
+#[test]
+fn a_table_written_by_another_process_leads_nowhere_protected() {
+    for path in [
+        "Users/me/code/../Documents",
+        "/Users/me/code",
+        "Users/me//Documents",
+        "Users/me/Documents/secret",
+    ] {
+        let text = format!("{VERSION}\t1\t1\t1\t1\t1\t1\n5\t1\t{path}\n");
+        assert_eq!(Table::parse(&text), None, "{path}");
+    }
+    let root = temp_dir("linked");
+    fill(&root.join("secret/inner/file"), 2);
+    std::os::unix::fs::symlink(root.join("secret"), root.join("link")).unwrap();
+    let mut scan = Scan::new(&root, 1 << 20, true);
+    assert!(scan.measure("link/inner").is_err());
+    assert!(scan.measure("secret/inner").is_ok());
+    // The volume opens these too, but they are not how it spells the folder.
+    assert!(scan.measure("SECRET/inner").is_err());
+    assert!(scan.measure("\u{17f}ecret/inner").is_err());
+}
+
+#[test]
+fn the_lock_does_not_empty_a_file_it_is_linked_to() {
+    let dir = temp_dir("lock-link");
+    fs::write(dir.join("precious"), "data").unwrap();
+    std::os::unix::fs::symlink(dir.join("precious"), dir.join(LOCK_NAME)).unwrap();
+    assert!(measure(&dir, false).is_err());
+    assert_eq!(fs::read_to_string(dir.join("precious")).unwrap(), "data");
+}

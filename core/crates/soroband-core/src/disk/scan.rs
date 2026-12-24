@@ -2,7 +2,7 @@
 //! without opening a file.
 
 use super::{Folder, Folders, parents};
-use std::ffi::{CString, c_int, c_void};
+use std::ffi::{CStr, CString, c_int, c_void};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -116,7 +116,24 @@ impl<'a> Scan<'a> {
 
     /// Measures the folder at `path`, under the volume's root, and every big folder in it.
     pub fn measure(&mut self, path: &str) -> io::Result<Folder> {
-        let fd = open(libc::AT_FDCWD, self.root.join(path).as_os_str().as_bytes())?;
+        /// Refuses a symbolic link anywhere in the path, so a path from the table, which any of
+        /// the user's processes can write, leads nowhere else.
+        const NO_LINKS: c_int = 0x2000_0000; // O_NOFOLLOW_ANY
+        let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC;
+        let mut fd = open(libc::AT_FDCWD, self.root.as_os_str().as_bytes(), flags)?;
+        if !path.is_empty() {
+            let folder = open(fd, path.as_bytes(), flags | NO_LINKS);
+            // SAFETY: the root's descriptor, not used after.
+            unsafe { libc::close(fd) };
+            fd = folder?;
+            // The volume matches names in any case and form; the protected folders are told by the
+            // names it stores.
+            if !is_at(fd, path) {
+                // SAFETY: the folder's descriptor, not used after.
+                unsafe { libc::close(fd) };
+                return Err(io::ErrorKind::InvalidInput.into());
+            }
+        }
         Ok(self.tree(fd, path))
     }
 
@@ -144,7 +161,7 @@ impl<'a> Scan<'a> {
                 continue;
             }
             // A folder that cannot be read counts for nothing.
-            if let Ok(fd) = open(fd, &name) {
+            if let Ok(fd) = open(fd, &name, FOLDER) {
                 let child = self.tree(fd, &child);
                 folder.bytes += child.bytes;
                 folder.entries += child.entries;
@@ -257,15 +274,29 @@ fn read_entry(entry: &[u8], listing: &mut Listing) {
     listing.bytes += (private + (allocated - private) / u64::from(clones)) / u64::from(links);
 }
 
-fn open(parent: c_int, name: &[u8]) -> io::Result<c_int> {
+/// Opens a folder to list it, and no link to one.
+const FOLDER: c_int = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+
+fn open(parent: c_int, name: &[u8], flags: c_int) -> io::Result<c_int> {
     let name = CString::new(name)?;
-    let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
     // SAFETY: a valid path; the descriptor is closed by its user.
     let fd = unsafe { libc::openat(parent, name.as_ptr(), flags) };
     if fd < 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(fd)
+}
+
+/// Whether the open folder `fd` is stored at `path` under the volume's root, spelled just so.
+fn is_at(fd: c_int, path: &str) -> bool {
+    let mut stored = [0u8; libc::PATH_MAX as usize];
+    // SAFETY: `F_GETPATH` writes at most `PATH_MAX` bytes, the terminator included.
+    let asked = unsafe { libc::fcntl(fd, libc::F_GETPATH, stored.as_mut_ptr()) };
+    let Ok(stored) = CStr::from_bytes_until_nul(&stored) else {
+        return false;
+    };
+    let rest = stored.to_bytes().strip_suffix(path.as_bytes());
+    asked == 0 && rest.is_some_and(|rest| rest.ends_with(b"/"))
 }
 
 /// Whether macOS would ask the user before letting an app without Full Disk Access list `path`.
@@ -276,7 +307,7 @@ fn asks(path: &str) -> bool {
 /// Whether the name of the folder at `path` is one an app needs Full Disk Access or the user's
 /// permission to see. The table never holds one, because any of the user's processes can read
 /// the table: such a folder is only part of the protected folder it is in.
-fn names_protected(path: &str) -> bool {
+pub(super) fn names_protected(path: &str) -> bool {
     in_home(path).is_some_and(|inside| {
         parents(inside).any(|holder| {
             if BY_APP.contains(&holder) {
