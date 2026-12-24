@@ -14,7 +14,7 @@ The product is moving from network use to the performance of the Mac: CPU, memor
 
 ## Next action
 
-1. **Attribution:** credit a helper or virtual machine in a system folder to the app responsible for it, so "macOS & Services" holds only macOS.
+1. **Attribution:** [#88](https://github.com/AboulEinein/soroband/pull/88) credits a helper or virtual machine in a system folder to the app responsible for it. After it, rows that expand: an app into the tools it started (`node`, `java`), and "macOS & Services" into its processes.
 2. **Popover and menu bar:** lead with CPU, memory and disk and what uses them now; the network becomes one tab. The design is picked with the user first.
 3. **Dynamic Island:** the user decides whether it stays. M10 (resource moments) waits for that.
 
