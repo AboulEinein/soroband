@@ -1362,8 +1362,9 @@ fn meter(interval: Duration, running: &Running) -> Result<(), service::Error> {
         resources.set_minutes_days(settings.minutes_days);
         resources.set_warnings(&settings.warnings);
         outlive_database_errors(resources.poll(day::now()).map_err(service::Error::Store))?;
-        *lock(&GAUGES) = gauges(resources, &settings.volume);
+        // The gauges carry the warnings' revision, so the list it stands for is there before it.
         *lock(&RESOURCES) = resources_json(resources);
+        *lock(&GAUGES) = gauges(resources, &settings.volume);
     }
 }
 
