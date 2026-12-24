@@ -68,5 +68,5 @@ Things learned the hard way that no file or config will tell you. Read the secti
 - `moments.sh` and any test of the alerts: bytes an app moved in the last window (`island_hog_minutes`) hold its alert after one fired, so back-to-back runs with curl see no second background activity until the window has passed.
 
 **GitHub**
-- The `main` ruleset requires the Core, App and CodeRabbit checks, an up-to-date branch and resolved threads. A PR stacked on another PR's branch keeps that branch as its base; before merging the lower PR, retarget the stacked one with `gh pr edit <n> --base main`, so deleting the merged branch cannot close it.
+- The `main` ruleset requires the Core and App checks and resolved threads. A PR stacked on another PR's branch keeps that branch as its base; before merging the lower PR, retarget the stacked one with `gh pr edit <n> --base main`, so deleting the merged branch cannot close it.
 - Force-pushing is refused for agents on this Mac; bring a branch up to date by merging `main` into it.
