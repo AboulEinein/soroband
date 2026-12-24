@@ -138,7 +138,7 @@ The popover and History follow the "Warm" direction (`mockups/warm.html`), chose
 - One black shape hanging from the top edge: at rest it is exactly the notch; the peek grows it into a panel, and the content fades in after the shape has grown (0.14 s later, over 0.22 s, from 96% scale at the top).
 - Style setting: **Seamless** (default) covers the menu bar next to the notch while the peek is open, like other notch apps. **Keep menu bar clear** keeps the shape notch-wide inside the menu bar and widens it only below, so no menu bar item is ever covered.
 - Hover and clicks are tested against the island's outline, not its panel; the panel tracks the pointer only over the outline's bounds.
-- The peek stays closed while the app in front is full screen on that display.
+- It opens over a full-screen app too, where the menu bar is hidden.
 - Only a display with a notch has the island: elsewhere there is nothing to rest the pointer on.
 - **In the menu bar process, in AppKit and Core Animation**, so SwiftUI is not loaded there: a spring (response 0.45 s, damping 0.8) stepped per frame by a display link.
 - **Nothing runs while it is closed:** one transparent panel, a display link only while the shape moves, one timer to the next opening or closing, and no work at a poll. The engine keeps the top app of each resource read (`TopApps` in `resources/service.rs`), and the app reads it (`soroband_resources_json`) only for an open peek.

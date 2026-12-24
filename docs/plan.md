@@ -112,7 +112,7 @@ Exit criteria:
 Deliverables:
 - Island panel with notch geometry, the seamless and keep-menu-bar-clear styles, hover tested against the island's outline.
 - The peek: CPU, memory and disk while the pointer rests on the notch.
-- Island settings tab, full-screen detection.
+- Island settings tab.
 
 Exit criteria:
 - The peek opens and closes in the real app, following the pointer.

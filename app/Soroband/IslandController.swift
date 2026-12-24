@@ -96,44 +96,12 @@ final class IslandController {
 
     private func render() {
         guard let island = panel?.island else { return }
-        if state.isOpen, shown == nil, let content = content(), !isFullScreen(on: panel?.screen) {
+        if state.isOpen, shown == nil, let content = content() {
             shown = content
             island.show(.peek(island.geometry, style: settings.style), view: PeekView.view(content))
         } else if !state.isOpen, shown != nil {
             shown = nil
             island.show(.rest(island.geometry), view: nil)
-        }
-    }
-
-    // MARK: Full screen
-
-    /// Whether the app in front has a window covering the whole of `screen`, as a full-screen
-    /// app's does: the peek stays closed over it.
-    private func isFullScreen(on screen: NSScreen?) -> Bool {
-        guard let screen, let front = NSWorkspace.shared.frontmostApplication else { return false }
-        let windows =
-            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-            as? [[String: Any]] ?? []
-        return Self.coversDisplay(
-            windows: windows, owner: front.processIdentifier, display: screen.frame,
-            mainDisplayHeight: NSScreen.screens.first?.frame.maxY ?? 0)
-    }
-
-    /// Whether one of `owner`'s windows in `windows` (as `CGWindowListCopyWindowInfo` describes
-    /// them: bounds from the main display's top left) lies exactly over `display` (a frame from
-    /// its bottom left, as `NSScreen` gives it), at the normal window level.
-    nonisolated static func coversDisplay(
-        windows: [[String: Any]], owner: pid_t, display: CGRect, mainDisplayHeight: CGFloat
-    ) -> Bool {
-        windows.contains { window in
-            guard (window[kCGWindowOwnerPID as String] as? pid_t) == owner,
-                (window[kCGWindowLayer as String] as? Int) == 0,
-                let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                let rect = CGRect(dictionaryRepresentation: bounds)
-            else { return false }
-            let frame = CGRect(
-                x: rect.minX, y: mainDisplayHeight - rect.maxY, width: rect.width, height: rect.height)
-            return frame == display
         }
     }
 

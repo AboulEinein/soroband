@@ -17,7 +17,7 @@ Checks that need a person (a permission prompt, a real hotspot, a real pointer).
 The user runs these on a build of `main`: the installed one (`scripts/install.sh`, then `soroband config set island on`), or a Debug build (`scripts/verify/run-app.sh`, then the same with the Debug `soroband`, `core/target/debug/soroband`), which the debug commands below need.
 
 1. **Peek by hand.** Rest the pointer on the notch: after about 0.4 s the peek opens with CPU, memory and disk; it stays open while the pointer is on it and closes about 0.4 s after the pointer leaves, or at a click. Sweep the pointer across the notch quickly: nothing opens. Try Settings › Island › Style both ways.
-2. **Full screen.** Put an app full screen on the built-in display and rest the pointer on the notch: nothing opens.
+2. **Full screen.** Put an app full screen on the built-in display and rest the pointer on the notch: the peek opens over it.
 
 ## M6a hand checklist
 
