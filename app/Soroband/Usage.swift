@@ -3,22 +3,15 @@ import Foundation
 /// What the app shows, refreshed after each poll of the engine. One instance, shared by the menu
 /// bar item, the popover and the settings.
 ///
-/// While the popover is closed only the status is read (a struct copy); the lists the popover
-/// needs are published by the core and read only while it is open. In the UI process it mirrors
-/// the menu bar process's (`mirror`), and its changes go to the menu bar process, which runs the
-/// engine (`UIHost.forward`).
+/// A poll reads the status and the gauges (struct copies). In the UI process it mirrors the menu
+/// bar process's (`mirror`), and its changes go to the menu bar process, which runs the engine
+/// (`UIHost.forward`).
 @MainActor
 @Observable
 final class Usage {
     static let shared = Usage()
 
     private(set) var status = EngineStatus(state: .starting)
-    /// Read in the UI process, from `todayJSON`.
-    private(set) var today = Today(networks: [], apps: [])
-    /// Today's lists as the core writes them (`Core.todayJSON`). The menu bar process hands them on
-    /// without reading them: decoding and encoding them each second there left about 1.4 MB of
-    /// fragmented heap after the popover closed.
-    private(set) var todayJSON = ""
     /// The network registry, read when the popover or the Networks settings open.
     private(set) var registry: [RegisteredNetwork] = []
     private(set) var menuBarLayout = MenuBarLayout.default
@@ -40,14 +33,10 @@ final class Usage {
     /// (`UIProcess.lingerDelay`); the UI process shows it in Settings.
     private(set) var uiLinger = UILinger.default
 
-    /// Set by the popover: polls every second and publishes today's lists while true.
+    /// Set by the popover: polls every second while true.
     var isLive = false {
         didSet {
             guard isLive != oldValue else { return }
-            if !isLive {
-                today = Today(networks: [], apps: [])
-                todayJSON = ""
-            }
             if UIHost.forward(.live(isLive)) { return }
             Core.setLive(isLive)
             if isLive { reloadRegistry() }
@@ -76,10 +65,6 @@ final class Usage {
         if status != self.status { self.status = status }
         let gauges = Core.gauges
         if gauges != self.gauges { self.gauges = gauges }
-        if isLive {
-            let json = Core.todayJSON()
-            if json != todayJSON { todayJSON = json }
-        }
         if registryRereads > 0 {
             registryRereads -= 1
             reloadRegistry()
@@ -103,10 +88,6 @@ final class Usage {
     /// In the UI process: takes what the menu bar process's `Usage` holds.
     func mirror(_ snapshot: UISnapshot) {
         if snapshot.status != status { status = snapshot.status }
-        if snapshot.todayJSON != todayJSON {
-            todayJSON = snapshot.todayJSON
-            today = todayJSON.isEmpty ? Today(networks: [], apps: []) : Core.today(json: todayJSON)
-        }
         if snapshot.registry != registry { registry = snapshot.registry }
         if snapshot.menuBarLayout != menuBarLayout { menuBarLayout = snapshot.menuBarLayout }
         if snapshot.resources != resources { resources = snapshot.resources }

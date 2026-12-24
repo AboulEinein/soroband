@@ -34,7 +34,7 @@ The user runs these, on a build of `main` (`scripts/install.sh`, or `scripts/ver
 
 ## M4 hand checklist
 
-1. **History from the popover.** Click the menu bar item, then History…: the History window opens in front, on this month, and takes the keyboard (agents can only open it in the background).
+1. **History from the popover.** Click the menu bar item, then History: the History window opens in front, on today's page of the gauge picked, and takes the keyboard (agents can only open it in the background).
 2. **Ranges and networks by hand.** Click Day, Week, Month, Year, All Time, previous, Today and next; pick a network in the sidebar and All Networks again; hover a bar (tooltip) and a heatmap cell (its value in the card's header); click an app to see its network split.
 3. **Export CSV.** Click the export button, save, and open the file: one line per hour, network and app of the range shown.
 4. **It goes away.** With `ui_linger` on a time (not `always`), close every Soroband window: after the linger this build's UI process is gone (`pgrep -fl -- '--ui'` lists no process from this build's path; an installed or other worktree build may run its own).
@@ -53,7 +53,7 @@ Location access is shown in **Settings › General › Wi‑Fi names**: open Set
 
 ## M2 hand checklist
 
-1. **Location permission, so Wi‑Fi is named.** `scripts/install.sh`, then allow Location access: **Allow Location Access** in the Welcome to Soroband window, **Allow…** under Show Wi‑Fi names in the popover, or **Allow…** in Settings › General › Wi‑Fi names, then **Allow** in the macOS prompt. Within a few seconds `soroband today` lists the Wi‑Fi under its name, and so does Settings › Networks. The "Wi-Fi" network seen before the permission is gone: its usage is under the Wi‑Fi's name.
+1. **Location permission, so Wi‑Fi is named.** `scripts/install.sh`, then allow Location access: **Allow Location Access** in the Welcome to Soroband window, **Show name…** at the bottom of the popover, or **Allow…** in Settings › General › Wi‑Fi names, then **Allow** in the macOS prompt. Within a few seconds `soroband today` lists the Wi‑Fi under its name, and so does Settings › Networks. The "Wi-Fi" network seen before the permission is gone: its usage is under the Wi‑Fi's name.
 2. **Real hotspot switch.** On Wi‑Fi, note `soroband today --json`. Join the iPhone's Personal Hotspot and run `/usr/bin/curl -o /dev/null https://speed.cloudflare.com/__down?bytes=20000000`. Rejoin the Wi‑Fi. Then check:
    - `soroband apps --network "<iPhone's name>" --json` shows curl at about 20,000,000 B.
    - `soroband today --json` lists the iPhone with `"kind": "hotspot"`.
@@ -63,7 +63,7 @@ Location access is shown in **Settings › General › Wi‑Fi names**: open Set
 ## M3 hand checklist
 
 1. **Install the dogfood build.** `scripts/install.sh`. The installed app replaces `/Applications/Soroband.app`; quit any other Soroband first so only one item shows.
-2. **Popover by hand.** Click the menu bar item: the popover opens under it; click elsewhere and it closes; open it and click the item again: it closes and stays closed. Switch Apps and Networks, flip All networks, click the gear (Settings opens), and the power button (Soroband quits; reopen it).
+2. **Popover by hand.** Click the menu bar item: the popover opens under it; click elsewhere and it closes; open it and click the item again: it closes and stays closed. Pick each gauge, switch Now and Today, open a disk row, click the gear (Settings opens), and the power button (Soroband quits; reopen it).
 3. **Settings by hand.** In Menu Bar, pick readings, reorder them, try each style and Count today on: the menu bar item follows each change, and Revert Changes restores what it showed when the pane opened. In General, set A new day starts at to another hour and back. In Networks, rename a network and press Return, and pick a color: the popover shows the new name and color, and an open History window shows them once another range or network is picked in it.
 4. **Launch at login.** Turn on Open at login in Settings › General. System Settings › General › Login Items lists Soroband. Log out and in: Soroband starts. (Debug builds outside `/Applications` report "macOS cannot find this copy", so this needs the installed build.)
 5. **First run.** If Location was never answered for the installed app, the Welcome window opens once at launch; Allow Location Access shows the macOS prompt.

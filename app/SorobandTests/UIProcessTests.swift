@@ -14,7 +14,7 @@ struct UIProcessTests {
     }
 
     private static let snapshot = UISnapshot(
-        status: EngineStatus(networkID: 1), todayJSON: "", registry: [],
+        status: EngineStatus(networkID: 1), registry: [],
         menuBarLayout: .default, resetHour: 0, current: nil, connectedSince: nil)
 
     /// A stand-in that prints `events` once started, then logs what it reads. With `stateAnswer`,
@@ -168,21 +168,23 @@ struct UIProcessTests {
             "the next click starts a new UI process, which gets both")
     }
 
-    @Test func aClickWhileItLaunchesKeepsTheTabTheQueuedPopoverAskedFor() {
+    @Test func aClickWhileItLaunchesKeepsTheListTheQueuedPopoverAskedFor() {
+        let memoryToday = PopoverSelection(measure: .memory, today: true)
         let first = CGRect(x: 1090, y: 1329, width: 87, height: 22)
         let moved = CGRect(x: 40, y: 1329, width: 120, height: 22)
         var queue = UIQueue()
         queue.add(
             .showPopover(
-                PopoverRequest(anchor: first, tab: "Networks", allNetworks: true, requested: .distantPast)))
+                PopoverRequest(anchor: first, selection: memoryToday, requested: .distantPast)))
         queue.add(.toggle(PopoverRequest(anchor: moved, requested: .distantFuture)))
         #expect(
             queue.requests
                 == [
                     .showPopover(
-                        PopoverRequest(anchor: moved, tab: "Networks", allNetworks: true, requested: .distantFuture))
+                        PopoverRequest(anchor: moved, selection: memoryToday, requested: .distantFuture))
                 ],
-            "a click brings the item's frame and time, not a tab: `open-popover?tab=networks` still opens on Networks")
+            "a click brings the item's frame and time, not a list: `open-popover?measure=memory&list=today` still opens on it"
+        )
 
         queue.add(.showPopover(PopoverRequest(anchor: first, requested: .distantPast)))
         #expect(
@@ -639,11 +641,6 @@ struct UIHostTests {
             status: EngineStatus(
                 networkID: 2, todayStart: Date(timeIntervalSince1970: 1_793_000_000), resetHour: 4,
                 todayNetworkInterfaces: ByteCounts(rx: 12, tx: 3), speed: ByteCounts(rx: 1, tx: 2), check: .degraded),
-            // As `soroband_today_json` writes it.
-            todayJSON: #"""
-                {"networks":[{"network":2,"apps":{"rx":10,"tx":2},"interfaces":{"rx":12,"tx":3}}],\#
-                "apps":[{"network":2,"id":"/Applications/Safari.app","name":"Safari","rx":10,"tx":2}]}
-                """#,
             registry: [
                 RegisteredNetwork(id: 2, key: "wifi:Home", name: "Home", kind: .wifi, lastUsed: 1_793_000_000, color: 3)
             ],
@@ -660,14 +657,6 @@ struct UIHostTests {
         let usage = Usage()
         usage.mirror(snapshot)
         #expect(usage.status == snapshot.status)
-        #expect(
-            usage.today
-                == Today(
-                    networks: [
-                        .init(network: 2, apps: ByteCounts(rx: 10, tx: 2), interfaces: ByteCounts(rx: 12, tx: 3))
-                    ],
-                    apps: [.init(network: 2, id: "/Applications/Safari.app", name: "Safari", rx: 10, tx: 2)]),
-            "the UI process reads the lists the menu bar process passed on unread")
         #expect(usage.registry == snapshot.registry)
         #expect(usage.menuBarLayout == snapshot.menuBarLayout)
         #expect(usage.resetHour == 4)

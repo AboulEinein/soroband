@@ -193,21 +193,33 @@ enum Core {
         decode(MinuteApps.self, soroband_resource_minute_apps_json(minute))
     }
 
-    /// Today's usage per network and app as the core's JSON, as of the last poll; empty lists
-    /// unless live.
-    static func todayJSON() -> String {
-        take(soroband_today_json()) ?? ""
+    /// What each app uses now, metered by this process; blocks for one resource read.
+    static func now() -> ResourceNow? {
+        decode(ResourceNow.self, soroband_now_json())
     }
 
-    /// `todayJSON()`'s text read.
-    static func today(json: String) -> Today {
-        do {
-            return try JSONDecoder().decode(Today.self, from: Data(json.utf8))
-        } catch {
-            NSLog("Soroband: cannot read today's usage from the core: %@", String(describing: error))
-            return Today(networks: [], apps: [])
+    /// Ends the metering `now()` started.
+    static func stopNow() {
+        soroband_now_stop()
+    }
+
+    /// What takes up the disk, as last measured. Reads the table and the apps' property lists.
+    static func diskSpace() -> DiskSpace? {
+        dataDirectory.withUnsafeFileSystemRepresentation { path in
+            path.flatMap { decode(DiskSpace.self, soroband_disk_json($0)) }
         }
     }
+
+    /// Measures the disk into the data directory; false when it fails. For `DiskMeasuring`'s
+    /// process only: a whole walk lowers the process's priority for good.
+    static func measureDisk(mayWalk: Bool) -> Bool {
+        dataDirectory.withUnsafeFileSystemRepresentation { path in
+            path.map { soroband_disk_measure($0, mayWalk) } ?? false
+        }
+    }
+
+    /// Whether this process has Full Disk Access.
+    static var hasFullDiskAccess: Bool { soroband_full_disk_access() }
 
     /// Every network in the registry. Reads the database.
     static func networks() -> [RegisteredNetwork] {
@@ -254,31 +266,6 @@ struct ByteCounts: Codable, Equatable {
     var total: UInt64 { rx + tx }
 
     static let zero = ByteCounts(rx: 0, tx: 0)
-}
-
-/// Today's usage as `Core.today()` returns it.
-struct Today: Codable, Equatable {
-    struct NetworkTotal: Codable, Equatable {
-        let network: Int64
-        /// Summed over the network's apps.
-        let apps: ByteCounts
-        /// What crossed the interfaces on that network, less the local-network bytes.
-        let interfaces: ByteCounts
-    }
-
-    struct AppUsage: Codable, Equatable {
-        let network: Int64
-        /// The bundle path, the executable path, "macOS & Services", or `process:<name>`.
-        let id: String
-        let name: String
-        let rx: UInt64
-        let tx: UInt64
-
-        var bytes: ByteCounts { ByteCounts(rx: rx, tx: tx) }
-    }
-
-    let networks: [NetworkTotal]
-    let apps: [AppUsage]
 }
 
 /// A network in the registry, with the last hour it carried bytes and the color picked for it.

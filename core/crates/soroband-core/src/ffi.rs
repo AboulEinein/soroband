@@ -7,7 +7,7 @@ use crate::meter::{App, Bytes, Engine, Mode, SystemHost, Waker};
 use crate::resource_history::{self, MinuteGauges, Sum};
 use crate::resources::kernel::SystemResources;
 use crate::resources::service::ResourceService;
-use crate::resources::{ResourceMeter, Source, Volume};
+use crate::resources::{Reading, ResourceMeter, Source, Volume};
 use crate::service::{self, Command, Service};
 use crate::settings::{self, Settings};
 use crate::store::{NetworkKind, ResourceOrder, ResourceTotal, Store};
@@ -154,8 +154,6 @@ static DATABASE: OnceLock<PathBuf> = OnceLock::new();
 static RUNNING: OnceLock<Running> = OnceLock::new();
 /// Set while the popover is open ([`soroband_engine_live`]).
 static LIVE: AtomicBool = AtomicBool::new(false);
-/// Today's networks and apps as JSON, published after each poll while [`LIVE`] is set.
-static TODAY: Mutex<String> = Mutex::new(String::new());
 static ON_POLL: Mutex<Option<extern "C" fn()>> = Mutex::new(None);
 /// Where the resource meter reads from, and the gauges at the last poll, as JSON
 /// ([`soroband_resources_json`]).
@@ -502,19 +500,11 @@ pub extern "C" fn soroband_settings_reload() {
     }
 }
 
-/// While `live` is true (the popover is open) the engine polls every second, for the live speed,
-/// and publishes today's networks and apps for [`soroband_today_json`]; it polls at once when it
-/// turns on. While false it polls at the interval it started with and publishes no lists.
+/// While `live` is true (the popover is open) the engine polls every second, for the gauges, and
+/// it polls at once when it turns on. While false it polls at the interval it started with.
 #[unsafe(no_mangle)]
 pub extern "C" fn soroband_engine_live(live: bool) {
-    {
-        // Under the lock, so a poll publishing at this moment sees the change before it stores.
-        let mut today = lock(&TODAY);
-        LIVE.store(live, Ordering::Relaxed);
-        if !live {
-            today.clear();
-        }
-    }
+    LIVE.store(live, Ordering::Relaxed);
     if let Some(running) = RUNNING.get() {
         running.wake();
     }
@@ -577,27 +567,6 @@ fn resources_json(resources: &ResourceService<impl crate::resources::ResourceHos
         },
     })
     .to_string()
-}
-
-/// Today's usage as of the last poll, as JSON:
-///
-/// ```json
-/// {"networks": [{"network": 1, "apps": {"rx": 0, "tx": 0}, "interfaces": {"rx": 0, "tx": 0}}],
-///  "apps": [{"network": 1, "id": "/Applications/Safari.app", "name": "Safari", "rx": 0, "tx": 0}]}
-/// ```
-///
-/// `networks` holds each network that carried bytes today, `apps` each app on each network.
-/// Empty lists unless [`soroband_engine_live`] is on and a poll has run since.
-///
-/// The caller owns the string and frees it with [`soroband_string_free`].
-#[unsafe(no_mangle)]
-pub extern "C" fn soroband_today_json() -> *mut c_char {
-    let today = lock(&TODAY);
-    owned_c_string(if today.is_empty() {
-        r#"{"networks":[],"apps":[]}"#
-    } else {
-        &today
-    })
 }
 
 /// Opens the usage database in `data_dir` for reading, without the engine, for a process that only
@@ -797,6 +766,54 @@ pub unsafe extern "C" fn soroband_disk_json(data_dir: *const c_char) -> *mut c_c
     // SAFETY: the caller passes a valid NUL-terminated string.
     let data_dir = PathBuf::from(unsafe { text(data_dir) });
     owned_c_string(&crate::disk::summary(&data_dir).to_string())
+}
+
+/// The meter behind [`soroband_now_json`]; `None` until the first read after a stop.
+static NOW: Mutex<Option<ResourceMeter<SystemResources>>> = Mutex::new(None);
+
+/// What each app uses now, as JSON, metered by this process apart from the engine:
+///
+/// ```json
+/// {"seconds": 2.0, "fallback": false, "apps": [{"id": "/Applications/Safari.app",
+///  "name": "Safari", "cpu": 0, "billed": 0, "read": 0, "written": 0, "energy": 0,
+///  "footprint": 0, "peak": 0, "fallback": false}]}
+/// ```
+///
+/// The counters cover the `seconds` since the call before; the first call after a stop has 0
+/// seconds, no counters and each app's footprint. Blocks for as long as one resource read takes.
+///
+/// The caller owns the string and frees it with [`soroband_string_free`].
+#[unsafe(no_mangle)]
+pub extern "C" fn soroband_now_json() -> *mut c_char {
+    let mut now = lock(&NOW);
+    let reading = now
+        .get_or_insert_with(|| ResourceMeter::new(SystemResources::new()))
+        .read(crate::day::now());
+    drop(now);
+    owned_c_string(&now_json(&reading))
+}
+
+/// Ends the metering of [`soroband_now_json`] and frees what it holds.
+#[unsafe(no_mangle)]
+pub extern "C" fn soroband_now_stop() {
+    *lock(&NOW) = None;
+}
+
+fn now_json(reading: &Reading) -> String {
+    let fallback = reading.fallback();
+    json!({
+        "seconds": reading.seconds,
+        "fallback": fallback,
+        "apps": reading.apps.iter().map(|(app, r)| {
+            let c = r.counters;
+            json!({
+                "id": app.id, "name": app.name, "cpu": c.cpu, "billed": c.billed, "read": c.read,
+                "written": c.written, "energy": c.energy, "footprint": r.footprint,
+                "peak": r.footprint, "fallback": fallback,
+            })
+        }).collect::<Vec<_>>(),
+    })
+    .to_string()
 }
 
 /// Whether this process has Full Disk Access ([`crate::disk::full_disk_access`]).
@@ -1384,14 +1401,6 @@ fn publish(service: &Service<SystemHost>, speed: Bytes) {
             Verdict::Overcount => SOROBAND_CHECK_OVERCOUNT,
         },
     };
-    if LIVE.load(Ordering::Relaxed) {
-        let json = today_json(service);
-        let mut today = lock(&TODAY);
-        // The popover may have closed while the lists were built: keep nothing then.
-        if LIVE.load(Ordering::Relaxed) {
-            *today = json;
-        }
-    }
     notify();
 }
 
@@ -1409,33 +1418,6 @@ fn notify() {
     if let Some(callback) = callback {
         callback();
     }
-}
-
-fn today_json(service: &Service<SystemHost>) -> String {
-    let bytes = |b: Bytes| json!({ "rx": b.rx, "tx": b.tx });
-    let networks: Vec<Value> = service
-        .today_networks()
-        .map(|total| {
-            json!({
-                "network": total.network,
-                "apps": bytes(total.apps),
-                "interfaces": bytes(total.interfaces),
-            })
-        })
-        .collect();
-    let apps: Vec<Value> = service
-        .today_apps()
-        .map(|(network, app, b)| {
-            json!({
-                "network": network,
-                "id": app.id,
-                "name": app.name,
-                "rx": b.rx,
-                "tx": b.tx,
-            })
-        })
-        .collect();
-    json!({ "networks": networks, "apps": apps }).to_string()
 }
 
 #[cfg(test)]
@@ -1577,6 +1559,39 @@ mod tests {
     use std::ffi::CStr;
     use std::time::{Duration, Instant};
 
+    /// The popover's Now list: footprints at once, rates from the second read, and nothing kept
+    /// between two openings, so the first numbers never cover the time it was closed.
+    #[test]
+    fn now_has_memory_at_the_first_read_and_starts_over_after_a_stop() {
+        use super::{soroband_now_json, soroband_now_stop};
+        let read = || {
+            let raw = soroband_now_json();
+            // SAFETY: a string from the core, freed once.
+            let text = unsafe { CStr::from_ptr(raw) }.to_str().unwrap().to_owned();
+            // SAFETY: the same string, not used after.
+            unsafe { super::soroband_string_free(raw) };
+            serde_json::from_str::<serde_json::Value>(&text).unwrap()
+        };
+        let first = read();
+        assert_eq!(first["seconds"], 0.0);
+        let apps = first["apps"].as_array().unwrap();
+        assert!(apps.iter().any(|a| a["footprint"].as_u64() > Some(0)));
+        assert!(apps.iter().all(|a| a["cpu"] == 0));
+        std::thread::sleep(Duration::from_millis(50));
+        let second = read();
+        assert!(second["seconds"].as_f64().unwrap() >= 0.05);
+        assert!(
+            second["apps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a["cpu"].as_u64() > Some(0))
+        );
+        soroband_now_stop();
+        assert_eq!(read()["seconds"], 0.0);
+        soroband_now_stop();
+    }
+
     /// The workspace version, read from `core/Cargo.toml` rather than from the compiled crate.
     fn workspace_version() -> String {
         let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
@@ -1649,39 +1664,16 @@ mod tests {
         });
     }
 
-    /// Part of the C API test below, in live mode after a 200,000-byte download on network `cafe`,
-    /// with "Office 4th floor" (a hotspot) seen before it.
-    fn popover_lists_come_from_the_engine(cafe: i64, per_app: bool) {
-        use super::{soroband_engine_live, soroband_networks_json, soroband_today_json};
-        let today = json(soroband_today_json());
-        let cafe_total = today["networks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|n| n["network"] == cafe)
-            .expect("Cafe carried bytes today")
-            .clone();
-        assert!(
-            cafe_total["interfaces"]["rx"].as_u64().unwrap() >= 200_000,
-            "{today}"
-        );
-        let apps_on_cafe: u64 = today["apps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|a| a["network"] == cafe)
-            .map(|a| a["rx"].as_u64().unwrap())
-            .sum();
+    /// Part of the C API test below, after a 200,000-byte download on network Cafe, with "Office
+    /// 4th floor" (a hotspot) seen before it.
+    fn today_and_the_networks_come_from_the_engine(per_app: bool) {
+        use super::{soroband_engine_live, soroband_engine_status, soroband_networks_json};
+        let status = soroband_engine_status();
+        assert!(status.today_network_interface_rx >= 200_000);
         if per_app {
-            assert!(apps_on_cafe >= 200_000, "{today}");
-            assert_eq!(cafe_total["apps"]["rx"].as_u64(), Some(apps_on_cafe));
+            assert!(status.today_network_app_rx >= 200_000);
         }
-        // Closing the popover stops publishing the lists.
         soroband_engine_live(false);
-        assert_eq!(
-            take(soroband_today_json()).as_deref(),
-            Some(r#"{"networks":[],"apps":[]}"#)
-        );
         let networks = json(soroband_networks_json());
         assert_eq!(networks[0]["name"], "Office 4th floor");
         assert_eq!(networks[0]["kind"], "hotspot");
@@ -1870,7 +1862,7 @@ mod tests {
         assert!(download.success(), "the download failed: {download}");
         std::thread::sleep(Duration::from_millis(1_500));
         let booked = soroband_engine_status();
-        popover_lists_come_from_the_engine(cafe, booked.state == SOROBAND_ENGINE_PER_APP);
+        today_and_the_networks_come_from_the_engine(booked.state == SOROBAND_ENGINE_PER_APP);
         soroband_engine_stop(5_000);
         // It returned because the engine stopped, not at once: the reads below would otherwise race
         // the final write and pass or fail with the timing.
