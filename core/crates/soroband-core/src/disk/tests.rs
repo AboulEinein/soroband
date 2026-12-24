@@ -427,7 +427,10 @@ fn the_table_names_nothing_inside_a_protected_folder() {
         "Users/me/Documents/secret/file",
         "Users/me/Library/Mail/V10/account/file",
         "Users/me/Library/Containers/com.maker.app/Data/file",
+        "Users/me/Library/Photos/Libraries/file",
+        "Users/me/Library/Caches/com.apple.Music/covers/file",
         "Users/me/code/project/file",
+        "opt/Trip.photoslibrary/originals/file",
     ] {
         fill(&root.join(path), 2);
     }
@@ -441,11 +444,16 @@ fn the_table_names_nothing_inside_a_protected_folder() {
             "Users/me",
             "Users/me/Documents",
             "Users/me/Library",
+            "Users/me/Library/Caches",
+            "Users/me/Library/Caches/com.apple.Music",
             "Users/me/Library/Containers",
             "Users/me/Library/Containers/com.maker.app",
             "Users/me/Library/Mail",
+            "Users/me/Library/Photos",
             "Users/me/code",
             "Users/me/code/project",
+            "opt",
+            "opt/Trip.photoslibrary",
         ]
     );
     assert_eq!(
@@ -488,6 +496,9 @@ fn a_table_written_by_another_process_leads_nowhere_protected() {
         "/Users/me/code",
         "Users/me//Documents",
         "Users/me/Documents/secret",
+        "Users/me/Library/Photos/Libraries",
+        "Users/me/Library/Caches/com.apple.Music/covers",
+        "opt/Trip.photoslibrary/originals",
     ] {
         let text = format!("{VERSION}\t1\t1\t1\t1\t1\t1\n5\t1\t{path}\n");
         assert_eq!(Table::parse(&text), None, "{path}");
