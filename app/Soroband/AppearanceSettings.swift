@@ -262,7 +262,7 @@ private struct AppIconTile: View {
 }
 
 /// The icons as Settings shows them, each drawn once into a bitmap of the size shown: an `.icns`
-/// in an image view would decode its 1024-pixel image for a 48 pt tile (see `MomentViews`). Kept
+/// in an image view would decode its 1024-pixel image for a 48 pt tile (see `PeekView`). Kept
 /// for as long as the UI process runs, about 0.5 MB for all 13.
 @MainActor
 enum AppIconThumbnails {

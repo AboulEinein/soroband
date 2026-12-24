@@ -1,92 +1,51 @@
 import AppKit
 
-/// Where the island sits on one display: the notch's width (0 on a display without one) and the
-/// menu bar's height.
+/// Where the island sits: the notch's width and the menu bar's height.
 struct IslandGeometry: Equatable {
     var notchWidth: CGFloat
     var menuBarHeight: CGFloat
-    var hasNotch: Bool { notchWidth > 0 }
 
     init(notchWidth: CGFloat, menuBarHeight: CGFloat) {
         self.notchWidth = notchWidth
         self.menuBarHeight = menuBarHeight
     }
 
+    /// Nil on a display without a notch.
     @MainActor
-    init(screen: NSScreen) {
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
+    init?(screen: NSScreen) {
+        guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
             screen.safeAreaInsets.top > 0
-        {
-            notchWidth = screen.frame.width - left.width - right.width
-            menuBarHeight = screen.safeAreaInsets.top
-        } else {
-            notchWidth = 0
-            menuBarHeight = NSStatusBar.system.thickness
-        }
+        else { return nil }
+        notchWidth = screen.frame.width - left.width - right.width
+        menuBarHeight = screen.safeAreaInsets.top
     }
 }
 
 /// The island's size: one black shape hanging from the top edge, `width` wide and `height` tall
 /// with corners of `radius`. Inside the menu bar it is only `bandWidth` wide, which is narrower
-/// than `width` in the keep-menu-bar-clear style. With no notch to hang from in that style, it
-/// starts `top` below the screen's edge: under the menu bar.
+/// than `width` in the keep-menu-bar-clear style.
 struct IslandMetrics: Equatable {
     var width: CGFloat
     var height: CGFloat
     var radius: CGFloat
     var bandWidth: CGFloat
-    var top: CGFloat = 0
 
-    /// Each side of a glance beside the notch.
-    static let wing: CGFloat = 92
     static let panelWidth: CGFloat = 560
     /// How far below the menu bar the island can reach.
     static let panelDepth: CGFloat = 200
 
-    /// At rest: exactly the notch, or nothing on a display without one. Keeping the menu bar
-    /// clear without a notch, it rests below the menu bar too, so the shape never crosses it on
-    /// the way in or out.
-    static func rest(_ geometry: IslandGeometry, style: IslandSettings.Style = .seamless) -> IslandMetrics {
-        let notch = geometry.notchWidth
-        let top = style == .clear && !geometry.hasNotch ? geometry.menuBarHeight : 0
+    /// At rest: exactly the notch.
+    static func rest(_ geometry: IslandGeometry) -> IslandMetrics {
+        IslandMetrics(
+            width: geometry.notchWidth, height: geometry.menuBarHeight, radius: 9, bandWidth: geometry.notchWidth)
+    }
+
+    /// The peek open.
+    static func peek(_ geometry: IslandGeometry, style: IslandSettings.Style) -> IslandMetrics {
+        let width: CGFloat = 450
         return IslandMetrics(
-            width: notch, height: geometry.hasNotch ? geometry.menuBarHeight : 0, radius: 9, bandWidth: notch, top: top)
-    }
-
-    /// The hotspot meter's glance: widened sideways at notch height (seamless), or a small band
-    /// below the notch (keep menu bar clear).
-    static func glance(_ geometry: IslandGeometry, style: IslandSettings.Style) -> IslandMetrics {
-        let notch = geometry.notchWidth
-        let band = geometry.menuBarHeight
-        switch style {
-        case .seamless:
-            let width = notch + 2 * wing
-            return IslandMetrics(width: width, height: band, radius: 11, bandWidth: width)
-        case .clear:
-            let width = max(notch + 60, 200)
-            return geometry.hasNotch
-                ? IslandMetrics(width: width, height: band + 26, radius: 13, bandWidth: notch)
-                : IslandMetrics(width: width, height: band + 26, radius: 13, bandWidth: width, top: band)
-        }
-    }
-
-    /// A moment of `kind` open.
-    static func open(_ kind: MomentKind, _ geometry: IslandGeometry, style: IslandSettings.Style) -> IslandMetrics {
-        let band = geometry.menuBarHeight
-        let (width, height): (CGFloat, CGFloat) =
-            switch kind {
-            case .hog, .background: (470, band + 100)
-            case .peek: (450, band + 104)
-            default: (450, band + 66)
-            }
-        switch style {
-        case .seamless:
-            return IslandMetrics(width: width, height: height, radius: 26, bandWidth: width)
-        case .clear where !geometry.hasNotch:
-            return IslandMetrics(width: width, height: height, radius: 26, bandWidth: width, top: band)
-        case .clear:
-            return IslandMetrics(width: width, height: height, radius: 26, bandWidth: geometry.notchWidth)
-        }
+            width: width, height: geometry.menuBarHeight + 94, radius: 26,
+            bandWidth: style == .seamless ? width : geometry.notchWidth)
     }
 }
 
@@ -100,17 +59,6 @@ func islandPath(_ m: IslandMetrics, band: CGFloat, in rect: CGRect, flipped: Boo
     let p = CGMutablePath()
     guard m.width > 1, m.height > 1 else { return p }
     func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: flipped ? rect.minY + y : rect.maxY - y) }
-    if m.top > 0 {
-        // Below the menu bar, rounded at all four corners; nothing while not taller than it.
-        guard m.height > m.top else { return p }
-        let corner = min(m.radius, (m.height - m.top) / 2)
-        let topLeft = pt(rect.midX - m.width / 2, m.top)
-        let bottomRight = pt(rect.midX + m.width / 2, m.height)
-        let box = CGRect(
-            x: topLeft.x, y: min(topLeft.y, bottomRight.y), width: m.width, height: abs(topLeft.y - bottomRight.y))
-        p.addRoundedRect(in: box, cornerWidth: corner, cornerHeight: corner)
-        return p
-    }
     let cx = rect.midX
     // Wider than the band: only the part below the menu bar may be wider. While the shape is
     // still no deeper than the menu bar, it is only as wide as the band.

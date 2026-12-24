@@ -143,14 +143,28 @@ enum Core {
         let swapUsed: UInt64?
         /// `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical.
         let pressure: Int?
+        let top: TopApps?
 
         enum CodingKeys: String, CodingKey {
-            case source, reason, pressure, reads
+            case source, reason, pressure, reads, top
             case readMs = "read_ms"
             case memoryUsed = "memory_used"
             case memoryCompressed = "memory_compressed"
             case swapUsed = "swap_used"
         }
+    }
+
+    /// The app that used the most CPU and memory at the last resource read.
+    struct TopApps: Codable, Equatable {
+        struct App: Codable, Equatable {
+            let id: String
+            let name: String
+            /// Cores' worth of CPU time, or bytes of memory.
+            let value: Double
+        }
+
+        let cpu: App?
+        let memory: App?
     }
 
     static var resources: Resources? {
@@ -213,39 +227,6 @@ enum Core {
             path.map { soroband_export_csv(query.json, $0) } ?? -1
         }
         return rows < 0 ? nil : Int(rows)
-    }
-
-    /// While on, the engine looks for the island's moments after each poll; off, it does not.
-    static func watchMoments(_ on: Bool) {
-        soroband_moments_watch(on)
-    }
-
-    /// While on, the engine publishes today's top apps after each poll, for the peek.
-    static func watchTopApps(_ on: Bool) {
-        soroband_top_apps_watch(on)
-    }
-
-    /// Tells the engine which app is in front, by its bundle path, for background activity.
-    static func setFrontmost(_ id: String?) {
-        guard let id else { return soroband_moments_frontmost(nil) }
-        soroband_moments_frontmost(id)
-    }
-
-    /// The moments the engine found since the last call, oldest first.
-    static func moments() -> [CoreMoment] {
-        guard let json = take(soroband_moments_json()), json != "[]" else { return [] }
-        do {
-            return try JSONDecoder().decode([CoreMoment].self, from: Data(json.utf8))
-        } catch {
-            NSLog("Soroband: cannot read the island's moments from the core: %@", String(describing: error))
-            return []
-        }
-    }
-
-    /// Today's top apps on the current network, most bytes first, as of the last poll; empty
-    /// unless `watchTopApps` is on.
-    static func topApps() -> [MomentApp] {
-        decode([MomentApp].self, soroband_top_apps_json()) ?? []
     }
 
     private static func take(_ string: UnsafeMutablePointer<CChar>?) -> String? {

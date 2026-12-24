@@ -149,8 +149,8 @@ struct SettingsView: View {
                 MenuBarSettings(usage: usage)
             case .island:
                 IslandSettingsView(
-                    settings: usage.island, set: { usage.setSetting($0, to: $1) },
-                    showTestMoment: { usage.showTestMoment() })
+                    settings: usage.island, hasReadings: usage.resources.shown.contains { $0 != .energy },
+                    set: { usage.setSetting($0, to: $1) })
             case .resources:
                 ResourceSettingsView(
                     settings: usage.resources, gauges: usage.gauges, set: { usage.setSetting($0, to: $1) })

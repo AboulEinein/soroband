@@ -22,9 +22,10 @@
 Soroband is developed in sessions with coding agents, each picking up where the last one stopped. These files are their working records, kept in the open. A person contributing needs only the roadmap in `plan.md` and the rules in `AGENTS.md`; the rest is how the agents' work is planned and reviewed.
 
 - [`plan.md`](plan.md): the roadmap, one milestone per pull request, and the ledger of their state.
-- [`handover.md`](handover.md): the current state, the next action, every decision with its date, and what was learned the hard way.
-- [`checklist.md`](checklist.md): what an agent's change needs before its pull request opens.
-- [`review.md`](review.md) and [`../REVIEW.md`](../REVIEW.md): how pull requests are reviewed, by a fresh reviewer each round and then CodeRabbit.
-- [`review-retros.md`](review-retros.md): each pull request's reviews and why it took the rounds it did.
-- [`coderabbit-findings.md`](coderabbit-findings.md): every CodeRabbit finding, and why the reviewers before it missed the valid ones.
+- [`handover.md`](handover.md): the current state, the direction and the next action.
+- [`gotchas.md`](gotchas.md): what was learned the hard way about macOS, the build and the tools.
+- [`decisions.md`](decisions.md): the choices that still bind a change, with their dates.
+- [`follow-ups.md`](follow-ups.md): small known defects.
+- [`hand-checklists.md`](hand-checklists.md): the checks that need a person.
+- [`review.md`](review.md) and [`../REVIEW.md`](../REVIEW.md): what review a pull request gets.
 - [`../AGENTS.md`](../AGENTS.md): where an agent starts.

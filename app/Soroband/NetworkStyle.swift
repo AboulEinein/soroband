@@ -37,13 +37,6 @@ enum NetworkColor {
 
     static let slots: [Color] = steps.map { Color(light: $0.light, dark: $0.dark) }
 
-    /// Slot `slot`'s color in AppKit, for the island, which the menu bar process draws without
-    /// SwiftUI.
-    static func nsColor(slot: Int) -> NSColor {
-        let step = steps[slot % steps.count]
-        return NSColor(light: step.light, dark: step.dark)
-    }
-
     static let names = ["Blue", "Orange", "Aqua", "Yellow", "Magenta"]
 
     /// The slot `network` picked, or that of its `index` in registry order; past the fifth,

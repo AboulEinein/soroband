@@ -299,49 +299,16 @@ One column of History's usage chart: an hour, a local day or a local month, stac
 _Avoid_: bucket (a stored unit of usage)
 
 **Island**:
-The optional black shape at the notch that opens for moments. The menu bar item stays the main element. The menu bar process draws it, with AppKit.
-Dynamic Island is the name of milestone M5, which builds it, and of its sections in `docs/plan.md` and `docs/design.md`.
-
-**Glance**:
-The island widened sideways, between rest and a moment. The hotspot meter is the only one.
-
-**Moment**:
-One short island event, each switchable: peek on hover, network joined, network left, hotspot meter, data hog, background activity, large transfer, daily recap.
-_Avoid_: notification (the fallback when the island is off); alert for any moment (it names two)
-
-**Test moment**:
-A sample network joined moment that Settings › Island shows on request, on every display the island is on, whichever moments are switched on.
-
-**Alert**:
-A moment that warns: the data hog and background activity. Alerts go first in the moment queue, may show while an app is full screen, and become notifications while the island is off.
-
-**Moment queue**:
-The moments waiting to open, alerts first, then large transfers, then the rest; one opens at a time.
+The optional black shape at the notch that opens as the peek. The menu bar item stays the main element. The menu bar process draws it, with AppKit.
 
 **Peek**:
-The moment that opens when the pointer rests on the notch: today on this network, the live speed and the top 3 apps.
+What the island shows while the pointer rests on the notch: CPU, memory and disk now, the top app for CPU and for memory, and the disk's size. Nothing else opens the island.
 
-**Hotspot meter**:
-The glance shown while the Mac is on a hotspot: today on it and the live speed, either side of the notch.
-
-**Data hog**:
-One app that used more than a threshold within a window (default 100 MB in 5 minutes).
-
-**Background activity**:
-An app that used more than a threshold within the data hog's window (default 50 MB) while it was not the frontmost app.
-
-**Large transfer**:
-An app moving at least 100 KB/s poll after poll, shown once its run passes a threshold (default 50 MB) and again when it stops. It names the system service that moved the bytes for the app ("Xcode via App Store").
-
-**Session**:
-The time the Mac spent on one network, from joining it to leaving it; network left shows its receipt.
-_Avoid_: visit
-
-**Ignored app**:
-An app that raises no moment (`island_ignored_apps`).
+**Top app**:
+The app that used the most CPU, or holds the most memory, at the last resource read, macOS & Services left out.
 
 **Seamless**:
-The default island style: the shape covers the menu bar beside the notch while a moment is open.
+The default island style: the shape covers the menu bar beside the notch while the peek is open.
 
 **Keep menu bar clear**:
 The island style that keeps the shape notch-wide inside the menu bar and widens it only below.
@@ -358,7 +325,7 @@ The milestone table in `docs/plan.md`, the record of progress. The core's `Ledge
 Milestone branches each made from the previous milestone's branch, with its PR against that branch.
 
 **Hand checklist**:
-The steps a milestone needs a person for (a permission prompt, a real hotspot), listed in the PR and the handover.
+The steps a milestone needs a person for (a permission prompt, a real hotspot), listed in the PR and in `docs/hand-checklists.md`.
 
 **Daily-use week**:
 M3's exit criterion: the user runs the dogfood build every day for a week.
@@ -384,40 +351,3 @@ A `traffic.sh` run over the network-quality cutoff, with another curl in the win
 
 **Network-quality cutoff**:
 Duplicate bytes for curl's flow under 1% of the body; one of the conditions for a judged run.
-
-**Round**:
-One blind review of a PR, posted on it.
-
-**Planned rounds**:
-The rounds a PR expects, written in its description before round 1; a budget for judgment, not a limit. Whether another round runs is judged after each one.
-_Avoid_: round cap
-
-**Blind loop**:
-The blind review rounds of a PR, run while it is a draft and again for fixes that change behavior after CodeRabbit's review. CodeRabbit reviews once it first ends.
-
-**Review retro**:
-A PR's entry in `docs/review-retros.md`: the findings of each review (blind rounds, direct reviews, CodeRabbit) and their origins, then why the review took the rounds it did and what to change. Not the retrospective, which is written only in a reassessment.
-
-**Finding origin**:
-Why a finding showed up in the review it did, one of a fixed set in `docs/review-retros.md`.
-
-**Miss cause**:
-Why the blind loop missed a valid CodeRabbit finding, one of a fixed set in `docs/coderabbit-findings.md`.
-
-**Reach list**:
-The Reach section of a PR body: the callers, consumers, paths into changed state and boundaries the diff reaches, each with how it is covered, written by the developer from `REVIEW.md`'s rules before review. A reach the reviewer finds missing from it is a finding against it.
-
-**Sibling search**:
-The search that comes with every fix: name the defect class, find the same defect elsewhere in the repository, test and fix each, and state it as `Siblings checked: <search>, <result>`.
-
-**Records-only commit**:
-A commit that changes only the records (rows, entries and retros) in `docs/review-retros.md` and `docs/coderabbit-findings.md`. How it is reviewed is in `docs/review.md` (Rounds step 4, CodeRabbit step 7).
-
-**Blind reviewer**:
-A fresh agent each round that sees only the PR and its requirements.
-
-**Conductor**:
-The thread that starts milestone sessions in an unattended run and writes no code.
-
-**Retrospective**:
-The PR comment written in a reassessment (a fixed finding came back, or the findings repeat in kind or stop shrinking), naming the root cause and a way forward.
