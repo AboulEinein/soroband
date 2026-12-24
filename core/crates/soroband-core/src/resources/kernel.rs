@@ -67,6 +67,7 @@ struct SwapUsage {
 
 type ListCoalitions = unsafe extern "C" fn(c_int, c_int, *mut c_void, c_int) -> c_int;
 type CoalitionUsage = unsafe extern "C" fn(u64, *mut u64, libc::size_t) -> c_int;
+type ResponsiblePid = unsafe extern "C" fn(libc::pid_t) -> libc::pid_t;
 
 /// The Mac's physical memory in bytes (`hw.memsize`).
 #[must_use]
@@ -91,6 +92,9 @@ pub fn memory_total() -> Option<u64> {
 pub struct SystemResources {
     list_coalitions: Option<ListCoalitions>,
     coalition_usage: Option<CoalitionUsage>,
+    /// `responsibility_get_pid_responsible_for_pid`, also absent from the public SDK. Without it
+    /// a helper in a system directory counts as macOS.
+    responsible_pid: Option<ResponsiblePid>,
     timebase: (u32, u32),
     host: libc::mach_port_t,
     pressure_mib: Vec<c_int>,
@@ -121,6 +125,13 @@ impl SystemResources {
         let list = unsafe { libc::dlsym(libc::RTLD_DEFAULT, list.as_ptr()) };
         // SAFETY: as above.
         let usage = unsafe { libc::dlsym(libc::RTLD_DEFAULT, usage.as_ptr()) };
+        // SAFETY: as above.
+        let responsible = unsafe {
+            libc::dlsym(
+                libc::RTLD_DEFAULT,
+                c"responsibility_get_pid_responsible_for_pid".as_ptr(),
+            )
+        };
         #[allow(deprecated)] // libc points at the `mach2` crate, which adds nothing needed here
         let mut timebase = libc::mach_timebase_info { numer: 0, denom: 0 };
         // SAFETY: `timebase` is a valid out-pointer.
@@ -138,6 +149,10 @@ impl SystemResources {
             // SAFETY: as above.
             coalition_usage: (!usage.is_null())
                 .then(|| unsafe { std::mem::transmute::<*mut c_void, CoalitionUsage>(usage) }),
+            // SAFETY: the symbol has this signature in `libquarantine`, part of `libSystem`.
+            responsible_pid: (!responsible.is_null()).then(|| unsafe {
+                std::mem::transmute::<*mut c_void, ResponsiblePid>(responsible)
+            }),
             #[allow(deprecated)]
             timebase: (timebase.numer, timebase.denom),
             // SAFETY: `mach_host_self` has no preconditions.
@@ -293,6 +308,13 @@ impl ResourceHost for SystemResources {
 
     fn executable_path(&mut self, pid: u32) -> Option<String> {
         crate::meter::process::executable_path(pid)
+    }
+
+    fn responsible_pid(&mut self, pid: u32) -> Option<u32> {
+        let responsible = self.responsible_pid?;
+        // SAFETY: the call takes any pid and answers -1 when it knows none.
+        let pid = unsafe { responsible(libc::pid_t::try_from(pid).ok()?) };
+        u32::try_from(pid).ok().filter(|&pid| pid != 0)
     }
 
     fn gauges(&mut self) -> Gauges {

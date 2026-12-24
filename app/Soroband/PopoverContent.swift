@@ -208,8 +208,8 @@ struct PopoverContent: Equatable {
         }
     }
 
-    /// The core names apps by bundle path, executable path, "macOS & Services", or
-    /// `process:<name>` when the path is unknown.
+    /// The core names apps by bundle path, executable path, "macOS & Services",
+    /// "iOS Simulator", or `process:<name>` when the path is unknown.
     static func icon(forApp id: String) -> Icon {
         if id.hasPrefix("/") { return .file(id) }
         if id.hasPrefix("process:") { return .tool }
