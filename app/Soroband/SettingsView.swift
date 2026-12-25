@@ -428,7 +428,7 @@ struct DayRuler: View {
                     Text(GeneralSettings.hourLabel(hour)).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+            .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
             if resetHour > 0 {
                 HStack(spacing: 12) {
                     Label("The day before", systemImage: "circle.fill").foregroundStyle(.secondary)
@@ -663,7 +663,7 @@ struct AboutSettings: View {
             .padding(.vertical, 14)
             Link("Soroband on GitHub", destination: URL(string: "https://github.com/AboulEinein/soroband")!)
             Text("The name: soroban, the Japanese abacus, plus bandwidth.")
-                .font(.caption).foregroundStyle(.tertiary).padding(.top, 28)
+                .font(.caption).foregroundStyle(.secondary).padding(.top, 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)

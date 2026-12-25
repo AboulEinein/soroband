@@ -73,13 +73,7 @@ private struct TilesCard: View {
             HStack(spacing: 8) {
                 Text("\(content.title) · \(content.subtitle)").font(.caption).foregroundStyle(.secondary)
                 if let change = content.change {
-                    Label(
-                        "\(abs(change).formatted(.percent.precision(.fractionLength(0)))) vs previous \(content.range.label.lowercased())",
-                        systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right"
-                    )
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(.quaternary.opacity(0.7), in: .capsule)
+                    ChangeBadge(change: change, range: content.range)
                 }
             }
             HStack(alignment: .top, spacing: 16) {
@@ -174,10 +168,10 @@ private struct ResourceAppsCard: View {
 
     var body: some View {
         let apps = showsAll ? content.apps : Array(content.apps.prefix(HistoryModel.visibleApps))
-        Card(title: "Apps", trailing: "Click a row for its every measure") {
+        Card(title: "Apps", trailing: "Click an app for all its numbers") {
             VStack(spacing: 12) {
                 if content.apps.isEmpty {
-                    Text("No app was read in this range.")
+                    Text("No app was measured in this range.")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -218,7 +212,7 @@ private struct ResourceAppRow: View {
                     Text(row.title).lineLimit(1)
                     Spacer()
                     Text(row.share.formatted(.percent.precision(.fractionLength(0))))
-                        .font(.caption).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
                     Text(Format.resource(row.value, measure: measure)).foregroundStyle(.secondary)
                 }
                 .monospacedDigit()
@@ -252,7 +246,7 @@ struct AppMeasuresView: View {
                 row(
                     "CPU", color: ResourceMeasure.cpu.color,
                     resources.map {
-                        "\(Format.cpuTime(nanoseconds: $0.cpu)) · \(Format.cpuTime(nanoseconds: $0.billed)) billed by daemons"
+                        "\(Format.cpuTime(nanoseconds: $0.cpu)) · \(Format.cpuTime(nanoseconds: $0.billed)) more by macOS for it"
                     })
             }
             if settings.shows(.memory) {
@@ -303,7 +297,7 @@ private struct MinuteCard: View {
                 if let label = content.cpuLabel { legend(label, color: ResourceMeasure.cpu.color) }
                 if let label = content.memoryLabel { legend(label, color: ResourceMeasure.memory.color) }
                 Spacer()
-                Text("← → move a minute").font(.caption).foregroundStyle(.tertiary)
+                Text("← → move a minute").font(.caption).foregroundStyle(.secondary)
             }
             Chart {
                 ForEach(content.points) { point in
@@ -381,7 +375,7 @@ private struct MinuteLists: View {
                     Text(list.title.uppercased())
                         .font(.caption.weight(.semibold)).foregroundStyle(list.measure.color)
                     if list.rows.isEmpty {
-                        Text("None").font(.callout).foregroundStyle(.tertiary)
+                        Text("None").font(.callout).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(list.rows.enumerated()), id: \.offset) { index, row in

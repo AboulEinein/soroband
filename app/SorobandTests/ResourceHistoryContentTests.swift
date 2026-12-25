@@ -203,4 +203,17 @@ struct MinuteContentTests {
         #expect(MinuteContent.moved(record, from: 60, by: 1) == 120)
         #expect(MinuteContent.moved(MinuteRecord(firstMinute: nil, minutes: []), from: nil, by: 1) == nil)
     }
+
+    /// "0%" with an arrow says both that it changed and that it did not.
+    @Test func aChangeThatRoundsToNothingHasNoArrow() {
+        #expect(ChangeBadge.symbol(0.004) == nil && ChangeBadge.symbol(-0.004) == nil)
+        #expect(ChangeBadge.text(-0.004, range: .month) == "Same as previous month")
+        #expect(ChangeBadge.symbol(0.006) == "arrow.up.right" && ChangeBadge.symbol(-0.12) == "arrow.down.right")
+        #expect(ChangeBadge.text(-0.12, range: .week) == "\(0.12.formatted(.percent)) vs previous week")
+    }
+
+    @Test func historyListsTheResourcesShownThenTheData() {
+        #expect(HistoryToolbar.pages([.cpu, .disk]) == [.cpu, .disk, nil])
+        #expect(HistoryToolbar.pages([]) == [nil], "with every resource off, only the data page")
+    }
 }

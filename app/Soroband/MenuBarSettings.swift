@@ -81,7 +81,7 @@ struct MenuBarSettings: View {
                         .disabled(layout == .default)
                     Spacer()
                     Label("Changes show in the menu bar as you make them", systemImage: "checkmark")
-                        .font(.caption).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -276,7 +276,7 @@ private struct OrderTray: View {
                 }
                 Spacer(minLength: 8)
                 if layout.readings.count > 1 {
-                    Text("Drag to reorder").font(.caption).foregroundStyle(.tertiary)
+                    Text("Drag to reorder").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
