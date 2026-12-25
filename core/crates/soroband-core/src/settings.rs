@@ -730,7 +730,7 @@ mod tests {
         }
     }
 
-    /// A fresh install shows today's total on the current network.
+    /// A fresh install shows the CPU; bytes, once picked, count the current network.
     #[test]
     fn menu_bar_shows_the_cpu_unless_set() {
         let settings = Settings::default();
