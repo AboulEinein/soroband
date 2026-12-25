@@ -133,6 +133,30 @@ struct PopoverView: View {
     }
 
     private var footer: some View {
+        VStack(spacing: 6) {
+            networkLine
+            HStack(spacing: 6) {
+                Button(action: openHistory) {
+                    Text("History").font(.callout).fixedSize().padding(.horizontal, 9).frame(height: 26)
+                }
+                .buttonStyle(FooterButtonStyle())
+                .keyboardShortcut("y")
+                .help("Open History (⌘Y)")
+                Spacer()
+                Button(action: openSettings) { Image(systemName: "gearshape").frame(width: 28, height: 26) }
+                    .buttonStyle(FooterButtonStyle())
+                    .help("Settings")
+                    .accessibilityLabel("Settings")
+                Button(action: quit) { Image(systemName: "power").frame(width: 28, height: 26) }
+                    .buttonStyle(FooterButtonStyle())
+                    .help("Quit Soroband")
+                    .accessibilityLabel("Quit Soroband")
+            }
+        }
+    }
+
+    /// The network and today's data on it, on a line of its own so a long name fits.
+    private var networkLine: some View {
         HStack(spacing: 6) {
             Circle().fill(content.slot == nil ? .gray : NetworkColor.color(slot: content.slot))
                 .frame(width: 7, height: 7)
@@ -141,40 +165,29 @@ struct PopoverView: View {
                     .buttonStyle(.link).font(.callout).fixedSize()
                     .help("macOS shares a Wi‑Fi network's name only with Location access. Nothing leaves your Mac.")
             }
-            Button(action: openNetwork) {
-                HStack(spacing: 6) {
-                    if !content.asksForLocation {
-                        Text(content.network).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    }
-                    Text("\(Format.bytes(content.today)) today").monospacedDigit().foregroundStyle(.secondary)
-                        .fixedSize()
-                }
-                .font(.callout)
-                .frame(height: 26)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .help("This network in History")
             if let notice = content.notice, notice != .failed {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.callout)
                     .help("\(notice.title). \(notice.detail)")
                     .accessibilityLabel(notice.title)
             }
-            Spacer(minLength: 4)
-            Button(action: openHistory) {
-                Text("History").font(.callout).fixedSize().padding(.horizontal, 9).frame(height: 26)
+            Button(action: openNetwork) {
+                HStack(spacing: 6) {
+                    if !content.asksForLocation {
+                        Text(content.network).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    Text("\(Format.bytes(content.today)) today").monospacedDigit().foregroundStyle(.secondary)
+                        .fixedSize()
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .font(.callout)
+                .frame(height: 24)
+                .contentShape(.rect)
             }
-            .buttonStyle(FooterButtonStyle())
-            .keyboardShortcut("y")
-            .help("Open History (⌘Y)")
-            Button(action: openSettings) { Image(systemName: "gearshape").frame(width: 28, height: 26) }
-                .buttonStyle(FooterButtonStyle())
-                .help("Settings")
-                .accessibilityLabel("Settings")
-            Button(action: quit) { Image(systemName: "power").frame(width: 28, height: 26) }
-                .buttonStyle(FooterButtonStyle())
-                .help("Quit Soroband")
-                .accessibilityLabel("Quit Soroband")
+            .buttonStyle(.plain)
+            .help("This network in History")
         }
     }
 }

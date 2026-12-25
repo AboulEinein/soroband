@@ -137,7 +137,7 @@ History follows the "Warm" direction (`mockups/warm.html`), chosen from three by
 - Disk lists what takes up the space ("Disk space", above), so the list explains the gauge (with another volume on the gauge, the list says "Start-up disk"); a switch shows what was read and written instead, now or today. A row made of several folders opens into them, and a folder shows in Finder at a click.
 - Before the first whole walk the space list says what measuring takes and offers Full Disk Access; the walk starts only at a click. While it runs the list shows what it has found. A finished list shows at once and is refreshed when it is over 10 minutes old; on the charger a whole walk runs when one is due or Full Disk Access changed, and "Measure again" does either at any time.
 - Every list keeps the popover's size: up to 25 rows, scrolling.
-- Footer: the current network and today's bytes on it (opens History on it; a warning sign while per-app counts are off, low or over), History on today's page of the picked resource (⌘Y), Settings, Quit. On a Wi‑Fi known by its router, "Show name…" asks for Location access in place of the name.
+- Footer: on a line of its own, the current network and today's bytes on it (opens History on it; a warning sign while per-app counts are off, low or over); under it History on today's page of the picked resource (⌘Y), Settings, Quit. On a Wi‑Fi known by its router, "Show name…" asks for Location access in place of the name.
 - A notice stands above the gauges when the engine has failed, and above the list when the resource read falls back to the user's own processes.
 
 **History window:**
