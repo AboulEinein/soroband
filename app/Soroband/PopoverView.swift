@@ -29,6 +29,8 @@ struct PopoverView: View {
             }
             if let problem = resources.problem {
                 ProblemLine(problem: problem) { selection = PopoverSelection(measure: problem.kind.measure) }
+                    // A resource turned off in Settings › Resources has no list to show.
+                    .allowsHitTesting(resources.gauges.contains { $0.measure == problem.kind.measure })
             }
             if resources.gauges.isEmpty {
                 Text("Every resource is turned off in Settings › Resources.")
