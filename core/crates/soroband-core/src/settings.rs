@@ -275,7 +275,7 @@ pub const SCHEMA: &[Setting] = &[
         kind: Kind::List {
             options: MENU_BAR_READING_OPTIONS,
             max: MENU_BAR_MAX_READINGS,
-            default: "total",
+            default: "cpu",
         },
         description: "What the menu bar item shows beside its icon, in order, separated by \
                       commas: up to 4 of total, download, upload (today's bytes), speed_down and \
@@ -732,10 +732,10 @@ mod tests {
 
     /// A fresh install shows today's total on the current network.
     #[test]
-    fn menu_bar_shows_todays_total_on_the_current_network_unless_set() {
+    fn menu_bar_shows_the_cpu_unless_set() {
         let settings = Settings::default();
         assert_eq!(settings.get(MENU_BAR_SCOPE).unwrap().value, "network");
-        assert_eq!(settings.get(MENU_BAR_READINGS).unwrap().value, "total");
+        assert_eq!(settings.get(MENU_BAR_READINGS).unwrap().value, "cpu");
         assert_eq!(settings.get(MENU_BAR_STYLE).unwrap().value, "stacked");
     }
 
@@ -1010,7 +1010,7 @@ mod tests {
         std::fs::write(&path, r#"{"menu_bar_readings": "total,rainbow"}"#).unwrap();
         let settings = Settings::load(&path).unwrap();
         let current = settings.get(MENU_BAR_READINGS).unwrap();
-        assert_eq!(current.value, "total");
+        assert_eq!(current.value, "cpu");
         assert!(current.is_default);
         assert!(
             current

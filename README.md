@@ -73,7 +73,7 @@ The script builds the app for your Mac, signs it with a certificate it creates o
 
 ### Location permission
 
-macOS reveals the Wi‑Fi network's name only to apps with Location access. At the first launch, Soroband asks for it so it can tell your Wi‑Fi networks apart by name; it never stores or sends your location. Without it, Wi‑Fi networks are told apart by their router instead and show as "Wi‑Fi" until you rename them.
+macOS reveals the Wi‑Fi network's name only to apps with Location access. Click **Show name…** at the bottom of the popover to allow it, so your Wi‑Fi networks are told apart by name; Soroband never stores or sends your location. Without it, Wi‑Fi networks are told apart by their router instead and show as "Wi‑Fi" until you rename them.
 
 ### Full Disk Access (optional)
 

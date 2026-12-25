@@ -180,7 +180,7 @@ struct MenuBarLayout: Codable, Equatable {
 
     var scope: MenuBarScope = .network
     /// Empty for the icon alone.
-    var readings: [MenuBarReading] = [.total]
+    var readings: [MenuBarReading] = [.cpu]
     var style: MenuBarStyle = .stacked
 
     static let `default` = MenuBarLayout()

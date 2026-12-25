@@ -108,7 +108,7 @@ If `pgrep` prints nothing after the release route, macOS blocked the launch: ask
 
 If `~/.local/bin` is not on the user's `PATH` (`echo $PATH`), offer to add `export PATH="$HOME/.local/bin:$PATH"` to their shell profile.
 
-Soroband has no Dock icon: it lives in the menu bar as its glyph with today's usage. Ask the user to confirm they see it. If they do not, the menu bar is probably full and the item is hidden behind the notch or by a menu bar manager; quitting another menu bar app or hiding items in it makes room.
+Soroband has no Dock icon: it lives in the menu bar as its glyph with the CPU. Ask the user to confirm they see it. If they do not, the menu bar is probably full and the item is hidden behind the notch or by a menu bar manager; quitting another menu bar app or hiding items in it makes room.
 
 ## 5. Location permission
 
@@ -116,7 +116,7 @@ macOS reveals the Wi‑Fi network name only to apps with Location access, and So
 
 Ask the user to:
 
-1. Click **Allow Location Access** in the **Welcome to Soroband** window, which opens at the first launch. If it does not open, click the Soroband item in the menu bar, click the gear button at the bottom of the popover, and click **Allow…** in Settings › General › Wi‑Fi names.
+1. Close the **Welcome to Soroband** window, which opens at the first launch, then click the Soroband item in the menu bar and click **Show name…** at the bottom of the popover. If the popover shows no such button (the Mac is not on Wi‑Fi), click its gear button, then **Allow…** in Settings › General › Wi‑Fi names.
 2. Click **Allow** in the macOS prompt.
 3. Check that Settings › General › Wi‑Fi names reads **Allowed: Wi‑Fi networks show their names**.
 

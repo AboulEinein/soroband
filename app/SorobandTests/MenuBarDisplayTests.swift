@@ -24,9 +24,15 @@ struct MenuBarDisplayTests {
         ).readings.map(\.text)
     }
 
-    @Test func defaultShowsTodaysTotalOnTheCurrentNetworkAsCrossedItsInterfaces() {
-        let display = MenuBarDisplay.make(layout: .default, status: status)
+    @Test func defaultShowsTheCPU() {
+        let display = MenuBarDisplay.make(
+            layout: .default, status: status, gauges: Gauges(on: true, cpuBusy: 0.23))
         #expect(display.icon == .glyph)
+        #expect(display.text == "CPU 23%")
+    }
+
+    @Test func oneTotalIsTodaysBytesAsTheyCrossedTheInterfaces() {
+        let display = MenuBarDisplay.make(layout: MenuBarLayout(readings: [.total]), status: status)
         #expect(display.text == "1.1 GB")
         #expect(display.drawsTitle, "one reading is the item's title, as before readings could stack")
     }
@@ -118,7 +124,7 @@ struct MenuBarDisplayTests {
             ])
         #expect(MenuBarStyle.allCases.map(\.rawValue) == ["stacked", "labeled", "inline"])
         #expect(MenuBarScope.allCases.map(\.rawValue) == ["network", "all"])
-        #expect(MenuBarLayout.default == MenuBarLayout(scope: .network, readings: [.total], style: .stacked))
+        #expect(MenuBarLayout.default == MenuBarLayout(scope: .network, readings: [.cpu], style: .stacked))
     }
 
     /// Each change of the text redraws the item on every display, which an idle Mac cannot

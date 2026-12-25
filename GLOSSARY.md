@@ -235,7 +235,7 @@ _Avoid_: over-counted, over-count
 ## Interface
 
 **Menu bar item**:
-The always-present item in the menu bar: the Soroband glyph and today's interface bytes on the current network by default. "Not counting" when the engine has stopped.
+The always-present item in the menu bar: the Soroband glyph and the CPU by default. "Not counting" when the engine has stopped.
 _Avoid_: status item, menu bar label
 
 **Menu bar layout**:
