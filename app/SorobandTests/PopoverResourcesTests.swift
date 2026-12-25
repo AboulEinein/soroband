@@ -37,11 +37,11 @@ struct PopoverResourcesTests {
     func make(
         _ selection: PopoverSelection = PopoverSelection(), settings: ResourceSettings = .default,
         reading: ResourceNow? = nil, today: ResourceHistoryData? = nil, minutes: MinuteRecord? = nil,
-        disk: DiskSpace? = nil, canReadAll: Bool = false, now: Date = .now
+        disk: DiskSpace? = nil, warnings: [Warning] = [], canReadAll: Bool = false, now: Date = .now
     ) -> PopoverResources {
         PopoverResources.make(
             settings: settings, gauges: gauges, selection: selection, reading: reading, today: today,
-            minutes: minutes, disk: disk, canReadAll: canReadAll, cores: 10, now: now)
+            minutes: minutes, disk: disk, warnings: warnings, canReadAll: canReadAll, cores: 10, now: now)
     }
 
     @Test func nowReadsInTheGaugesTermsLargestFirst() {
@@ -68,6 +68,23 @@ struct PopoverResourcesTests {
         #expect(make(.init(today: true), today: today).rows.map(\.text) == ["1 h 12 min", "38 min"])
         #expect(make(.init(measure: .memory, today: true), today: today).rows.first?.text == "9.0 GB")
         #expect(!make(.init(today: true), reading: reading).loaded, "what is used now is not today's")
+    }
+
+    /// Memory running low is no reason to mark the app in the CPU's list, and the other way round.
+    @Test func aWarningShowsItsLineAndMarksItsAppInItsOwnList() {
+        func warning(_ kind: Warning.Kind, _ name: String) -> Warning {
+            let app = Core.TopApps.App(id: "/Applications/\(name).app", name: name, value: 5)
+            return Warning(kind: kind, since: 0, app: app, free: nil, notify: true)
+        }
+        let warnings = [warning(.memory, "Mail"), warning(.cpu, "Xcode")]
+        func marked(_ resources: PopoverResources) -> [String] { resources.rows.filter(\.isWarned).map(\.title) }
+        let cpu = make(reading: reading, warnings: warnings)
+        #expect(cpu.problem == warnings[0], "the most urgent, whatever is listed")
+        #expect(marked(cpu) == ["Xcode"])
+        #expect(marked(make(.init(measure: .memory), reading: reading, warnings: warnings)) == ["Mail"])
+        #expect(marked(make(.init(measure: .disk, activity: true), reading: reading, warnings: warnings)) == [])
+        let calm = make(reading: reading)
+        #expect(calm.problem == nil && marked(calm) == [])
     }
 
     @Test func gaugesSayWhatTheyAreOf() {

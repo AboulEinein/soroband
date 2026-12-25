@@ -131,6 +131,7 @@ History follows the "Warm" direction (`mockups/warm.html`), chosen from three by
 **Welcome window:** opens at each launch until it is closed once. It says where Soroband is and what it shows, and asks for no permission: Location is asked for by the popover's "Show name…", Full Disk Access by the disk list, notifications by the first warning.
 
 **Popover** (click the item):
+- While a warning lasts, one line above the gauges says what is wrong (the peek's line; its tooltip has the notification's text). A click lists what is behind it, and its app carries a warning sign in that list.
 - Three gauges, CPU, memory and disk, less those Settings › Resources turns off, read as it says: the value in the resource's color, what it is of, and the last hour minute by minute from the minute record (the disk, which hardly moves in an hour, has a bar of its used share). Clicking one lists what is behind it.
 - CPU and memory list apps, now or today. Now is each app's share of the whole Mac's CPU (or cores' worth) over the last 2 seconds, or its memory; Today is the day's CPU time or average memory. What macOS & Services uses is one line under the list, "macOS itself", because nobody can quit it.
 - Disk lists what takes up the space ("Disk space", above), so the list explains the gauge (with another volume on the gauge, the list says "Start-up disk"); a switch shows what was read and written instead, now or today. A row made of several folders opens into them, and a folder shows in Finder at a click.

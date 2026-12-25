@@ -656,6 +656,7 @@ struct UIHostTests {
             ],
             menuBarLayout: MenuBarLayout(
                 scope: .all, readings: [.download, .speedUp], style: .labeled),
+            warnings: [Warning(kind: .disk, since: 7, app: nil, free: 9, notify: true)],
             resetHour: 4,
             current: Network(id: 2, key: "wifi:Home", name: "Home", kind: .wifi),
             connectedSince: Date(timeIntervalSince1970: 1_792_990_000),
@@ -669,6 +670,7 @@ struct UIHostTests {
         #expect(usage.status == snapshot.status)
         #expect(usage.registry == snapshot.registry)
         #expect(usage.menuBarLayout == snapshot.menuBarLayout)
+        #expect(usage.warnings == snapshot.warnings)
         #expect(usage.resetHour == 4)
         #expect(usage.theme == Theme(accent: .plum))
     }

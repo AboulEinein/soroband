@@ -319,7 +319,7 @@ What the island shows while the pointer rests on the notch: CPU, memory and disk
 The app that used the most CPU, or holds the most memory, at the last resource read, macOS & Services left out.
 
 **Warning**:
-A problem of the Mac that lasts: memory running low, the start-up disk nearly full, or an app holding the CPU (2 cores or more in each of 10 minutes). It sends one macOS notification and ends when the problem does; the setting `warnings` picks the kinds.
+A problem of the Mac that lasts: memory running low, the start-up disk nearly full, or an app holding the CPU (2 cores or more in each of 10 minutes). It sends one macOS notification, shows as a line in the popover and the peek while it lasts, and ends when the problem does; the setting `warnings` picks the kinds.
 _Avoid_: alert (a macOS dialog), moment
 
 **Seamless**:

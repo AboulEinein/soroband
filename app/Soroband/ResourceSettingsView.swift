@@ -42,7 +42,7 @@ struct ResourceSettingsView: View {
             SettingsSection(
                 title: "Warnings",
                 footer:
-                    "A macOS notification when it starts, and a line under the notch while it lasts. macOS asks once whether Soroband may send them."
+                    "A macOS notification when it starts, and a line in the popover and under the notch while it lasts. macOS asks once whether Soroband may send them."
             ) {
                 SettingsCard {
                     ForEach(Warning.Kind.allCases, id: \.self) { kind in

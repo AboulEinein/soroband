@@ -49,7 +49,8 @@ struct SnapshotTests {
 
     func popover(
         _ selection: PopoverSelection = PopoverSelection(), status: EngineStatus = status, current: Network = home,
-        locationAllowed: Bool = true, disk: DiskSpace? = nil, canReadAll: Bool = true, openRow: String? = nil
+        locationAllowed: Bool = true, disk: DiskSpace? = nil, warnings: [Warning] = [], canReadAll: Bool = true,
+        openRow: String? = nil
     ) -> some View {
         let content = PopoverContent.make(
             status: status, registry: Self.registry, current: current, locationAllowed: locationAllowed)
@@ -75,7 +76,7 @@ struct SnapshotTests {
             })
         let resources = PopoverResources.make(
             settings: .default, gauges: Self.gauges, selection: selection, reading: reading, today: today,
-            minutes: minutes, disk: disk, canReadAll: canReadAll, cores: 12, now: Self.now)
+            minutes: minutes, disk: disk, warnings: warnings, canReadAll: canReadAll, cores: 12, now: Self.now)
         return PopoverView(
             content: content, resources: resources, selection: .constant(selection), openRow: openRow
         )
@@ -113,6 +114,12 @@ struct SnapshotTests {
 
     @Test func popoverCPU() throws {
         try Snapshot.verify(popover(), named: "popover-cpu")
+    }
+
+    @Test func popoverSaysWhatIsWrongAndMarksTheApp() throws {
+        let safari = Core.TopApps.App(id: "/Applications/Safari.app", name: "Safari", value: 3.2)
+        let warning = Warning(kind: .cpu, since: 0, app: safari, free: nil, notify: true)
+        try Snapshot.verify(popover(warnings: [warning]), named: "popover-warning")
     }
 
     @Test func popoverMemoryToday() throws {
