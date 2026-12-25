@@ -402,11 +402,11 @@ private struct PlaceholderRows: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.quaternary)
-        .opacity(isDimmed ? 0.45 : 1)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
+        // On the opacity alone: the popover lays out as this appears, which must not repeat with it.
+        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
+            $0.opacity(isDimmed ? 0.45 : 1)
         }
+        .onAppear { isDimmed = !reduceMotion }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reading…")
     }
