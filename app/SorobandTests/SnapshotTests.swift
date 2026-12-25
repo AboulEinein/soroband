@@ -50,7 +50,7 @@ struct SnapshotTests {
     func popover(
         _ selection: PopoverSelection = PopoverSelection(), status: EngineStatus = status, current: Network = home,
         locationAllowed: Bool = true, disk: DiskSpace? = nil, warnings: [Warning] = [], canReadAll: Bool = true,
-        openRow: String? = nil
+        openRow: String? = nil, isRead: Bool = true
     ) -> some View {
         let content = PopoverContent.make(
             status: status, registry: Self.registry, current: current, locationAllowed: locationAllowed)
@@ -75,8 +75,9 @@ struct SnapshotTests {
                     volumeFree: 212_000_000_000, volumeSize: 994_000_000_000)
             })
         let resources = PopoverResources.make(
-            settings: .default, gauges: Self.gauges, selection: selection, reading: reading, today: today,
-            minutes: minutes, disk: disk, warnings: warnings, canReadAll: canReadAll, cores: 12, now: Self.now)
+            settings: .default, gauges: Self.gauges, selection: selection, reading: isRead ? reading : nil,
+            today: today, minutes: minutes, disk: disk, warnings: warnings, canReadAll: canReadAll, cores: 12,
+            now: Self.now)
         return PopoverView(
             content: content, resources: resources, selection: .constant(selection), openRow: openRow
         )
@@ -114,6 +115,10 @@ struct SnapshotTests {
 
     @Test func popoverCPU() throws {
         try Snapshot.verify(popover(), named: "popover-cpu")
+    }
+
+    @Test func popoverHoldsTheListsPlaceWhileItIsRead() throws {
+        try Snapshot.verify(popover(isRead: false), named: "popover-reading")
     }
 
     @Test func popoverSaysWhatIsWrongAndMarksTheApp() throws {

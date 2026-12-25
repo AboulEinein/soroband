@@ -64,6 +64,20 @@ struct PopoverResourcesTests {
         #expect(make(.init(measure: .memory), reading: first).rows.count == 3)
     }
 
+    /// An idle Mac and a list not read yet both have no rows; only one of them is still loading.
+    @Test func onlyAListWithNoAnswerYetIsReading() {
+        #expect(make().isReading)
+        var idle = reading
+        idle.apps = []
+        #expect(!make(reading: idle).isReading, "nothing uses the CPU")
+        let walk = DiskSpace(
+            measured: false, measuring: true, fullAccess: true, refreshed: nil, found: 0, used: 1, rows: [])
+        #expect(make(.init(measure: .disk), disk: walk).isReading, "the first walk has found nothing yet")
+        let measured = DiskSpace(
+            measured: true, measuring: false, fullAccess: true, refreshed: 0, found: 1, used: 1, rows: [])
+        #expect(!make(.init(measure: .disk), disk: measured).isReading)
+    }
+
     @Test func todayListsTheDaysSums() {
         #expect(make(.init(today: true), today: today).rows.map(\.text) == ["1 h 12 min", "38 min"])
         #expect(make(.init(measure: .memory, today: true), today: today).rows.first?.text == "9.0 GB")

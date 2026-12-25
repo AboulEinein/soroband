@@ -90,7 +90,9 @@ struct PopoverView: View {
             DiskSetup(fullAccess: fullAccess, failed: failed, measure: measureDisk, openSettings: openFullDiskAccess)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                if resources.rows.isEmpty {
+                if resources.isReading {
+                    PlaceholderRows()
+                } else if resources.rows.isEmpty {
                     Text(emptyText).font(.callout).foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 } else {
@@ -125,7 +127,6 @@ struct PopoverView: View {
     }
 
     private var emptyText: String {
-        if !resources.loaded || resources.space != nil { return "Reading…" }
         switch resources.selection.list {
         case .now: return measure == .disk ? "Nothing is reading or writing." : "Nothing is using it."
         case .today, .space: return "Nothing read yet today."
@@ -370,6 +371,44 @@ private struct ResourceRow: View {
                 ShareBar(share: Double(row.value) / Double(max(scale, 1)), color: color).frame(height: 4)
             }
         }
+    }
+}
+
+/// The list while it is read: rows in the shape of `ResourceRow`, fading in and out.
+private struct PlaceholderRows: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDimmed = false
+
+    /// Name widths, uneven as names are.
+    private static let names: [CGFloat] = [96, 132, 74, 112, 88, 124]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(Self.names.indices, id: \.self) { index in
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 6).frame(width: 24, height: 24)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Capsule().frame(width: Self.names[index], height: 8)
+                            Spacer()
+                            Capsule().frame(width: 34, height: 8)
+                        }
+                        Capsule().frame(height: 4)
+                    }
+                }
+                // Fainter down the list, which has no known end yet.
+                .opacity(1 - Double(index) * 0.14)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.quaternary)
+        .opacity(isDimmed ? 0.45 : 1)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { isDimmed = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Reading…")
     }
 }
 

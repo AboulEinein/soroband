@@ -156,6 +156,12 @@ struct PopoverResources: Equatable {
         return content
     }
 
+    /// The list is still being read, or the disk's first walk has found nothing yet.
+    var isReading: Bool {
+        if case .progress = space { return rows.isEmpty }
+        return !loaded
+    }
+
     /// The value that fills a bar: the first row's.
     var scale: UInt64 { max(rows.first?.value ?? 0, 1) }
 
