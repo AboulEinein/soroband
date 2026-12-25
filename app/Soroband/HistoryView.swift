@@ -409,7 +409,7 @@ private struct AppsCard: View {
         {
             VStack(spacing: 12) {
                 if content.apps.isEmpty {
-                    Text("No app used data in this range.")
+                    Text("No app's data was counted in this range.")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
