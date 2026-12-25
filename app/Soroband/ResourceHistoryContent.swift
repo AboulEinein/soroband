@@ -135,16 +135,16 @@ struct ResourceHistoryContent: Equatable {
         case .cpu:
             return [
                 Tile(title: "CPU time", value: Format.cpuTime(nanoseconds: total.cpu)),
-                Tile(title: "Billed by daemons", value: Format.cpuTime(nanoseconds: total.billed)),
+                Tile(title: "By macOS for apps", value: Format.cpuTime(nanoseconds: total.billed)),
                 range == .day ? Tile(title: "Average load", value: averageLoad(total.cpu, seconds: elapsed)) : daily,
                 busiestTile,
             ]
         case .memory:
             return [
-                Tile(title: "Average footprint", value: Format.bytes(total.footprint), detail: "every app, summed"),
+                Tile(title: "Average memory", value: Format.bytes(total.footprint), detail: "all apps together"),
                 Tile(title: "Peak hour", value: Format.bytes(total.peak), detail: "highest hourly average"),
                 busiestTile,
-                Tile(title: "Days read", value: "\(data.days)"),
+                Tile(title: "Days measured", value: "\(data.days)"),
             ]
         case .disk:
             return [
@@ -195,7 +195,7 @@ struct ResourceHistoryContent: Equatable {
             }
         return switch measure {
         case .cpu: "CPU time by \(per)"
-        case .memory: step == .hour ? "Average footprint by hour" : "Average footprint by \(per), with its peak hour"
+        case .memory: step == .hour ? "Average memory by hour" : "Average memory by \(per), with its peak hour"
         case .disk: "Read and written by \(per)"
         case .energy: "Energy by \(per)"
         }

@@ -1670,7 +1670,7 @@ mod tests {
         let set = |key: &CStr, value: &CStr| unsafe {
             soroband_setting_set(key.as_ptr(), value.as_ptr())
         };
-        assert_eq!(setting(c"menu_bar_readings").as_deref(), Some("total"));
+        assert_eq!(setting(c"menu_bar_readings").as_deref(), Some("cpu"));
         assert!(set(c"menu_bar_readings", c"download,upload"));
         assert_eq!(
             setting(c"menu_bar_readings").as_deref(),

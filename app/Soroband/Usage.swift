@@ -19,6 +19,9 @@ final class Usage {
     private(set) var resources = ResourceSettings.default
     /// The system gauges at the engine's last poll.
     private(set) var gauges = Gauges.none
+    /// What is wrong with the Mac, read in the UI process for the popover; the menu bar process's
+    /// `Warnings` holds its own.
+    private(set) var warnings: [Warning] = []
     private(set) var resetHour = 0
     /// The island's settings, read in the UI process for Settings; the menu bar process's
     /// `IslandController` holds its own.
@@ -93,6 +96,7 @@ final class Usage {
         if snapshot.menuBarLayout != menuBarLayout { menuBarLayout = snapshot.menuBarLayout }
         if snapshot.resources != resources { resources = snapshot.resources }
         if snapshot.gauges != gauges { gauges = snapshot.gauges }
+        if snapshot.warnings != warnings { warnings = snapshot.warnings }
         if snapshot.resetHour != resetHour { resetHour = snapshot.resetHour }
         if snapshot.island != island { island = snapshot.island }
         if snapshot.theme != theme { theme = snapshot.theme }

@@ -48,9 +48,9 @@ The user runs these, on a build of `main` (`scripts/install.sh`, or `scripts/ver
 
 Location access is shown in **Settings › General › Wi‑Fi names**: open Settings with the gear button at the bottom of the popover (click the menu bar item to open the popover). The row reads **Allowed: Wi‑Fi networks show their names** or **Not allowed: Wi‑Fi networks show as “Wi‑Fi”**.
 
-1. **Menu bar item.** Look for the Soroband item in the menu bar: its glyph and today's total on the current network. On this Mac it sits behind the notch; hide or quit another menu bar item to make room, then confirm it shows.
+1. **Menu bar item.** Look for the Soroband item in the menu bar: its glyph and the CPU. On this Mac it sits behind the notch; hide or quit another menu bar item to make room, then confirm it shows.
 2. **Location permission across a rebuild, ad hoc signature.** From the repository root:
-   1. `scripts/install.sh --adhoc`, then open Settings › General › Wi‑Fi names. If it shows **Allow…**, click it, then **Allow** in the macOS prompt. If it shows **Open Location Settings…** (Location was already answered for this build), click it and turn Soroband on in System Settings › Privacy & Security › Location Services. The **Welcome to Soroband** window offers the same button only at a launch where it has never been shown and Location was never answered, which a reinstall on this Mac does not reset. Wi‑Fi names now reads **Allowed**.
+   1. `scripts/install.sh --adhoc`, then open Settings › General › Wi‑Fi names. If it shows **Allow…**, click it, then **Allow** in the macOS prompt. If it shows **Open Location Settings…** (Location was already answered for this build), click it and turn Soroband on in System Settings › Privacy & Security › Location Services. Wi‑Fi names now reads **Allowed**.
    2. `scripts/install.sh --adhoc` again, then open Settings › General. Note whether Wi‑Fi names still reads **Allowed**. Expected: it does not, because an ad hoc designated requirement is the build's cdhash.
 3. **Location permission across a rebuild, stable signature.**
    1. `scripts/install.sh`, then allow Location access again with **Allow…** (or **Open Location Settings…**) in Settings › General › Wi‑Fi names (the signature changed, so this one is expected).
@@ -58,7 +58,7 @@ Location access is shown in **Settings › General › Wi‑Fi names**: open Set
 
 ## M2 hand checklist
 
-1. **Location permission, so Wi‑Fi is named.** `scripts/install.sh`, then allow Location access: **Allow Location Access** in the Welcome to Soroband window, **Show name…** at the bottom of the popover, or **Allow…** in Settings › General › Wi‑Fi names, then **Allow** in the macOS prompt. Within a few seconds `soroband today` lists the Wi‑Fi under its name, and so does Settings › Networks. The "Wi-Fi" network seen before the permission is gone: its usage is under the Wi‑Fi's name.
+1. **Location permission, so Wi‑Fi is named.** `scripts/install.sh`, then allow Location access: **Show name…** at the bottom of the popover, or **Allow…** in Settings › General › Wi‑Fi names, then **Allow** in the macOS prompt. Within a few seconds `soroband today` lists the Wi‑Fi under its name, and so does Settings › Networks. The "Wi-Fi" network seen before the permission is gone: its usage is under the Wi‑Fi's name.
 2. **Real hotspot switch.** On Wi‑Fi, note `soroband today --json`. Join the iPhone's Personal Hotspot and run `/usr/bin/curl -o /dev/null https://speed.cloudflare.com/__down?bytes=20000000`. Rejoin the Wi‑Fi. Then check:
    - `soroband apps --network "<iPhone's name>" --json` shows curl at about 20,000,000 B.
    - `soroband today --json` lists the iPhone with `"kind": "hotspot"`.
@@ -71,6 +71,6 @@ Location access is shown in **Settings › General › Wi‑Fi names**: open Set
 2. **Popover by hand.** Click the menu bar item: the popover opens under it; click elsewhere and it closes; open it and click the item again: it closes and stays closed. Pick each gauge, switch Now and Today, open a disk row, click the gear (Settings opens), and the power button (Soroband quits; reopen it).
 3. **Settings by hand.** In Menu Bar, pick readings, reorder them, try each style and Count today on: the menu bar item follows each change, and Revert Changes restores what it showed when the pane opened. In General, set A new day starts at to another hour and back. In Networks, rename a network and press Return, and pick a color: the popover shows the new name and color, and an open History window shows them once another range or network is picked in it.
 4. **Launch at login.** Turn on Open at login in Settings › General. System Settings › General › Login Items lists Soroband. Log out and in: Soroband starts. (Debug builds outside `/Applications` report "macOS cannot find this copy", so this needs the installed build.)
-5. **First run.** If Location was never answered for the installed app, the Welcome window opens once at launch; Allow Location Access shows the macOS prompt.
+5. **First run.** On an account that never ran Soroband, the Welcome window opens at launch, and not again once it was closed; the menu bar item shows the CPU.
 6. **⌘,** with the popover or Settings in front opens Soroband Settings, not an empty window.
 7. **The week.** Use it daily for a week; write each issue into the ledger's follow-ups.

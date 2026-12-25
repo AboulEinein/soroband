@@ -42,6 +42,8 @@ struct PopoverResources: Equatable {
         var text: String
         /// The folders a disk row is made of; empty for a row that does not open.
         var parts: [DiskSpace.Part] = []
+        /// This app is what a warning about the measure is about.
+        var isWarned = false
     }
 
     /// What stands around the disk's space list.
@@ -61,6 +63,8 @@ struct PopoverResources: Equatable {
         case missing
     }
 
+    /// The most urgent problem of the Mac; nil while nothing is wrong.
+    var problem: Warning?
     /// The gauges of the shown resources: CPU, memory and disk, in that order.
     var gauges: [Gauge]
     /// The selection shown: its measure is one with a gauge.
@@ -85,16 +89,19 @@ struct PopoverResources: Equatable {
     /// - `reading`: the resource read now.
     /// - `today`: today's resources per app.
     /// - `minutes`: the last hour's gauges.
+    /// - `warnings`: what is wrong now, the most urgent first.
     /// - `canReadAll`: whether Soroband has Full Disk Access.
     static func make(
         settings: ResourceSettings, gauges: Gauges, selection: PopoverSelection, reading: ResourceNow? = nil,
         today: ResourceHistoryData? = nil, minutes: MinuteRecord? = nil, disk: DiskSpace? = nil,
-        canReadAll: Bool = false, diskFailed: Bool = false, cores: Int = Gauges.cores, now: Date = .now
+        warnings: [Warning] = [], canReadAll: Bool = false, diskFailed: Bool = false, cores: Int = Gauges.cores,
+        now: Date = .now
     ) -> PopoverResources {
         let shown = settings.shown.filter { $0 != .energy }
         var selection = selection
         if !shown.contains(selection.measure) { selection.measure = shown.first ?? selection.measure }
         var content = PopoverResources(
+            problem: warnings.first,
             gauges: shown.compactMap { measure in
                 settings.reading(measure, gauges: gauges, cores: cores).map {
                     Gauge(
@@ -144,6 +151,8 @@ struct PopoverResources: Equatable {
                     .setup(fullAccess: canReadAll, failed: diskFailed)
                 }
         }
+        let warned = warnings.filter { $0.kind.measure == measure }.compactMap(\.app?.id)
+        for index in content.rows.indices { content.rows[index].isWarned = warned.contains(content.rows[index].id) }
         return content
     }
 

@@ -384,7 +384,7 @@ fn config_set_menu_bar_readings_takes_words_from_its_options() {
         ])
     );
     assert_eq!(described["max"], 4);
-    assert_eq!(described["value"], "total");
+    assert_eq!(described["value"], "cpu");
 
     let listener = Listener::new(&settings_changed(&dir));
     let set = soroband(

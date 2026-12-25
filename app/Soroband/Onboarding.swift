@@ -1,27 +1,19 @@
 import AppKit
-import CoreLocation
 import SwiftUI
 
-/// The first-run window that asks for the Location permission, which macOS requires before it
-/// reveals Wi‑Fi network names.
+/// The first-run window: what Soroband shows, and where it is. It asks for no permission; each is
+/// asked for where it is first of use.
 enum Onboarding {
     static let shownKey = "onboardingShown"
 
-    /// Shown once, and only while macOS has not asked yet: after a choice in System Settings the
-    /// prompt cannot appear again, so the window would have nothing to offer.
-    static func shouldShow(status: CLAuthorizationStatus, alreadyShown: Bool) -> Bool {
-        !alreadyShown && status == .notDetermined
-    }
-
-    /// Remembered only once the user answered or closed the window: a window macOS kept behind
+    /// Shown once, and remembered only once the user closed the window: a window macOS kept behind
     /// other apps at launch shows again at the next one. The UI process shows it.
     @MainActor
-    static func showIfNeeded() {
-        let defaults = UserDefaults.standard
-        guard shouldShow(status: LocationAccess.shared.status, alreadyShown: defaults.bool(forKey: shownKey)) else {
-            return
-        }
-        UIProcess.shared.send(.showOnboarding(activates: true))
+    static func showIfNeeded(
+        defaults: UserDefaults = .standard,
+        show: () -> Void = { UIProcess.shared.send(.showOnboarding(activates: true)) }
+    ) {
+        if !defaults.bool(forKey: shownKey) { show() }
     }
 }
 
@@ -66,44 +58,53 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
 }
 
 struct OnboardingView: View {
-    var location = LocationAccess.shared
     let done: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
-                Image(systemName: "wifi")
-                    .font(.system(size: 22, weight: .semibold))
+                Image(MenuBarDisplay.glyphName)
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 24, height: 24)
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(NetworkColor.color(slot: 0).gradient, in: .rect(cornerRadius: 10))
+                    .background(.tint, in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Soroband counts your internet per app and per network").font(.headline)
-                    Text("It lives in the menu bar. Click its icon for today's usage.")
+                    Text("See what your Mac is busy with").font(.headline)
+                    Text("Soroband lives in the menu bar. Click its icon to open it.")
                         .foregroundStyle(.secondary)
                 }
             }
-            Text(
-                "To tell your Wi‑Fi networks apart by name, macOS needs Location access. Soroband reads only the network's name, never where you are, and nothing leaves your Mac."
-            )
-            .fixedSize(horizontal: false, vertical: true)
-            Text(
-                "Without it, each Wi‑Fi network is still counted on its own, known by its router, and named “Wi‑Fi” until you rename it in Settings."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                point("cpu", ResourceMeasure.cpu.color, "CPU and memory", "Which apps use the most, now and today.")
+                point("internaldrive", ResourceMeasure.disk.color, "Disk", "Which apps and folders take up the space.")
+                point(
+                    "bell", .orange, "Warnings",
+                    "A notification when an app holds the CPU, memory runs low or the disk is nearly full.")
+            }
+            Text("It keeps the history too, and counts each app's internet data. Nothing leaves your Mac.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Not Now", action: done)
-                Button("Allow Location Access") {
-                    location.request()
-                    done()
-                }
-                .keyboardShortcut(.defaultAction)
+                Button("Get Started", action: done).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
         .frame(width: 440)
+    }
+
+    private func point(_ symbol: String, _ color: Color, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(color)
+                .frame(width: 44)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

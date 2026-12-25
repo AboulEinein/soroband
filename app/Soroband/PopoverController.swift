@@ -280,7 +280,7 @@ private struct LivePopover: View {
     var body: some View {
         let resources = PopoverResources.make(
             settings: usage.resources, gauges: usage.gauges, selection: selection, reading: reading, today: today,
-            minutes: minutes, disk: disk, canReadAll: canReadAll, diskFailed: diskFailed)
+            minutes: minutes, disk: disk, warnings: usage.warnings, canReadAll: canReadAll, diskFailed: diskFailed)
         let list = resources.gauges.isEmpty ? nil : resources.selection.list
         let minute = Int(Date.now.timeIntervalSince1970 / 60)
         PopoverView(

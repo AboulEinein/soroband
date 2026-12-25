@@ -27,6 +27,11 @@ struct PopoverView: View {
             if content.notice == .failed {
                 NoticeView(notice: .failed)
             }
+            if let problem = resources.problem {
+                ProblemLine(problem: problem) { selection = PopoverSelection(measure: problem.kind.measure) }
+                    // A resource turned off in Settings › Resources has no list to show.
+                    .allowsHitTesting(resources.gauges.contains { $0.measure == problem.kind.measure })
+            }
             if resources.gauges.isEmpty {
                 Text("Every resource is turned off in Settings › Resources.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -174,6 +179,36 @@ struct PopoverView: View {
     }
 }
 
+/// What is wrong with the Mac, while it lasts; a click lists what is behind it.
+private struct ProblemLine: View {
+    let problem: Warning
+    let show: () -> Void
+
+    var body: some View {
+        Button(action: show) {
+            HStack(spacing: 8) {
+                WarningSign()
+                Text(problem.title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(.orange.opacity(0.1), in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.3)))
+            .contentShape(.rect(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .help(problem.detail(now: .now))
+        .accessibilityHint("Shows what is behind it")
+    }
+}
+
+private struct WarningSign: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            .accessibilityLabel("Warning")
+    }
+}
+
 /// One gauge: its value in the resource's color, what it is of, and its last hour, or the used
 /// share for one that hardly moves. Picking it lists what is behind it.
 private struct GaugeCard: View {
@@ -310,6 +345,7 @@ private struct ResourceRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(row.title).lineLimit(1).truncationMode(.middle)
+                    if row.isWarned { WarningSign().font(.caption) }
                     if !row.parts.isEmpty {
                         Image(systemName: isOpen ? "chevron.down" : "chevron.right")
                             .font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)

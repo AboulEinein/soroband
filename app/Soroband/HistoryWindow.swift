@@ -547,9 +547,9 @@ final class HistoryToolbar: NSObject, NSToolbarDelegate {
     private let next = NSButton()
     private let ranges = NSSegmentedControl(
         labels: HistoryRange.allCases.map(\.label), trackingMode: .selectOne, target: nil, action: nil)
-    /// Data, then each resource shown: the page's measure.
     private let measures = NSSegmentedControl(labels: ["Data"], trackingMode: .selectOne, target: nil, action: nil)
-    private var shownMeasures: [ResourceMeasure] = []
+    /// The pages `measures` picks from.
+    private var pages: [ResourceMeasure?] = [nil]
     private weak var exportItem: NSToolbarItem?
 
     private static let navigation = NSToolbarItem.Identifier("navigation")
@@ -582,23 +582,26 @@ final class HistoryToolbar: NSObject, NSToolbarDelegate {
         measures.action = #selector(pickMeasure)
     }
 
+    /// Each resource shown, then the data page (nil).
+    nonisolated static func pages(_ shown: [ResourceMeasure]) -> [ResourceMeasure?] { shown + [nil] }
+
     /// Shows the model's range and which moves are possible.
     func update() {
-        let shown = model.settings.shown
-        if shown != shownMeasures {
-            shownMeasures = shown
-            measures.segmentCount = shown.count + 1
-            for (index, label) in (["Data"] + shown.map(\.label)).enumerated() {
-                measures.setLabel(label, forSegment: index)
+        let pages = Self.pages(model.settings.shown)
+        if pages != self.pages {
+            self.pages = pages
+            measures.segmentCount = pages.count
+            for (index, page) in pages.enumerated() {
+                measures.setLabel(page?.label ?? "Data", forSegment: index)
                 measures.setWidth(0, forSegment: index)
             }
-            measures.isHidden = shown.isEmpty
+            measures.isHidden = pages.count == 1
             measures.sizeToFit()
         }
         // The CSV holds internet bytes, which a resource page does not show.
         exportItem?.isEnabled = model.measure == nil
         exportItem?.autovalidates = false
-        measures.selectedSegment = model.measure.flatMap { shown.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        measures.selectedSegment = pages.firstIndex(of: model.measure) ?? pages.count - 1
         ranges.selectedSegment = HistoryRange.allCases.firstIndex(of: model.range) ?? 0
         let moves = model.range != .all
         previous.isEnabled = moves
@@ -616,8 +619,7 @@ final class HistoryToolbar: NSObject, NSToolbarDelegate {
     }
 
     @objc private func pickMeasure() {
-        let index = measures.selectedSegment
-        model.select(measure: .some(shownMeasures.indices.contains(index - 1) ? shownMeasures[index - 1] : nil))
+        model.select(measure: .some(pages[measures.selectedSegment]))
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

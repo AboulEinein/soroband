@@ -99,6 +99,8 @@ struct UISnapshot: Codable, Equatable {
     var menuBarLayout: MenuBarLayout
     var resources = ResourceSettings.default
     var gauges = Gauges.none
+    /// What is wrong now, the most urgent first (`Warnings`).
+    var warnings: [Warning] = []
     var resetHour: Int
     var current: Network?
     var connectedSince: Date?
@@ -113,6 +115,7 @@ struct UISnapshot: Codable, Equatable {
         return UISnapshot(
             status: usage.status, registry: usage.registry,
             menuBarLayout: usage.menuBarLayout, resources: usage.resources, gauges: usage.gauges,
+            warnings: Warnings.shared.current,
             resetHour: usage.resetHour, current: NetworkMonitor.shared.current,
             connectedSince: NetworkMonitor.shared.connectedSince, island: IslandController.shared.settings,
             theme: usage.theme, appIcon: usage.appIcon, uiLinger: usage.uiLinger)

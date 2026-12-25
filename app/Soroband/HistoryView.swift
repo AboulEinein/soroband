@@ -124,13 +124,7 @@ private struct HeadlineCard: View {
             HStack(spacing: 8) {
                 Text(caption).font(.caption).foregroundStyle(.secondary)
                 if let change = content.change {
-                    Label(
-                        "\(abs(change).formatted(.percent.precision(.fractionLength(0)))) vs previous \(content.range.label.lowercased())",
-                        systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right"
-                    )
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(.quaternary.opacity(0.7), in: .capsule)
+                    ChangeBadge(change: change, range: content.range)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -163,6 +157,38 @@ private struct HeadlineCard: View {
     }
 }
 
+/// The change against the previous period; without an arrow when it rounds to none.
+struct ChangeBadge: View {
+    let change: Double
+    let range: HistoryRange
+
+    var body: some View {
+        Group {
+            if let symbol = Self.symbol(change) {
+                Label(Self.text(change, range: range), systemImage: symbol)
+            } else {
+                Text(Self.text(change, range: range))
+            }
+        }
+        .font(.caption2.weight(.medium))
+        .padding(.horizontal, 7).padding(.vertical, 2)
+        .background(.quaternary.opacity(0.7), in: .capsule)
+    }
+
+    private static func percent(_ change: Double) -> Int { Int((abs(change) * 100).rounded()) }
+
+    static func symbol(_ change: Double) -> String? {
+        percent(change) == 0 ? nil : change > 0 ? "arrow.up.right" : "arrow.down.right"
+    }
+
+    static func text(_ change: Double, range: HistoryRange) -> String {
+        let period = "previous \(range.label.lowercased())"
+        let percent = percent(change)
+        return percent == 0
+            ? "Same as \(period)" : "\((Double(percent) / 100).formatted(.percent)) vs \(period)"
+    }
+}
+
 struct Fact: View {
     let title: String
     let value: String
@@ -172,7 +198,7 @@ struct Fact: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.system(size: 15, weight: .semibold)).minimumScaleFactor(0.8)
-            if let detail { Text(detail).font(.caption).foregroundStyle(.tertiary) }
+            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -383,7 +409,7 @@ private struct AppsCard: View {
         {
             VStack(spacing: 12) {
                 if content.apps.isEmpty {
-                    Text("No app was credited in this range.")
+                    Text("No app's data was counted in this range.")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -430,7 +456,7 @@ private struct AppRowView: View {
                     Text(row.title).lineLimit(1)
                     Spacer()
                     Text(row.share.formatted(.percent.precision(.fractionLength(0))))
-                        .font(.caption).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
                     Text(Format.bytes(row.bytes.total)).foregroundStyle(.secondary)
                 }
                 .monospacedDigit()
@@ -484,7 +510,7 @@ private struct SharesCard: View {
                             .foregroundStyle(.secondary).frame(width: 16)
                         Text(row.network.name).lineLimit(1)
                         Spacer()
-                        Text(row.share.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(.tertiary)
+                        Text(row.share.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(.secondary)
                         Text(Format.bytes(row.bytes)).foregroundStyle(.secondary).frame(width: 76, alignment: .trailing)
                     }
                     .font(.callout)

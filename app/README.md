@@ -25,7 +25,7 @@ Debug URL commands (`open -g -a <this build's Soroband.app> "soroband-debug://<c
 | `open-history?range=year&network=2&date=2026-10-15&app=<app id>&hover=2026-10-18T09:00` | Opens History in the UI process, replacing an open one: `range` is `day`, `week`, `month` (default), `year` or `all`; `network` an id (every network unless given); `date` a day in the period; `app` and `hover` expand an app and hold the chart's hover, for captures. With no UI process running it starts one, as a cold open. |
 | `close-history` | Closes History. |
 | `export-history` | History exports what it shows to `history.csv` in `~/Library/Caches/io.github.abouleinein.soroband.debug`. |
-| `open-onboarding` | Opens the first-run window that asks for the Location permission. |
+| `open-onboarding` | Opens the first-run window, which says what Soroband shows and where it is. |
 | `quit-ui` | Quits the UI process, so the next window opens cold. |
 | `capture-status-item` | Renders the menu bar item to `~/Library/Caches/io.github.abouleinein.soroband.debug/status-item.png`, for when the item is hidden behind the notch. |
 | `capture-window?number=<n>` | Renders window `n` (a number from `soroband debug state`, of either process) as the app draws it to `window.png` in the same directory, for a window `screencapture` cannot see. |

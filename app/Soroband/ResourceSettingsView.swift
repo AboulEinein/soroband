@@ -42,7 +42,7 @@ struct ResourceSettingsView: View {
             SettingsSection(
                 title: "Warnings",
                 footer:
-                    "A macOS notification when it starts, and a line under the notch while it lasts. macOS asks once whether Soroband may send them."
+                    "A macOS notification when it starts, and a line in the popover and under the notch while it lasts. macOS asks once whether Soroband may send them."
             ) {
                 SettingsCard {
                     ForEach(Warning.Kind.allCases, id: \.self) { kind in
@@ -145,7 +145,7 @@ struct ResourceSettingsView: View {
                             Label("Your processes only", systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.yellow)
                         } else if gauges.on {
-                            Label("Coalitions", systemImage: "checkmark").foregroundStyle(.secondary)
+                            Label("Every app", systemImage: "checkmark").foregroundStyle(.secondary)
                         } else {
                             Text("–").foregroundStyle(.secondary)
                         }
@@ -179,7 +179,7 @@ struct ResourceSettingsView: View {
             return
                 "macOS did not allow Soroband to read every app’s resources, so apps run as root or by other users are left out. The hours read this way are marked in History."
         }
-        return "Every app’s coalition, root and other users included."
+        return "macOS’s own counters, for apps of every user and of the system too."
     }
 
     private func toggle(_ label: String, _ key: String, _ isOn: Bool, value: @escaping (Bool) -> String)

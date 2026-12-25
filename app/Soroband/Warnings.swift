@@ -31,7 +31,7 @@ struct Warning: Codable, Equatable {
         kind == other.kind && since == other.since && app?.id == other.app?.id
     }
 
-    /// The peek's line, and the notification's title.
+    /// The peek's and the popover's line, and the notification's title.
     var title: String {
         switch kind {
         case .cpu: "\(app?.name ?? "An app") is using a lot of CPU"
@@ -40,7 +40,7 @@ struct Warning: Codable, Equatable {
         }
     }
 
-    /// The notification's text.
+    /// The notification's text, and the popover line's tooltip.
     func detail(now: Date) -> String {
         switch kind {
         case .cpu:
