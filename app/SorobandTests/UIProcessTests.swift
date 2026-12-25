@@ -513,11 +513,22 @@ struct UIHostTests {
     @Test func aMouseDownOnTheItemLeavesTheCloseToItsToggle() {
         let item = CGRect(x: 1180, y: 1095, width: 60, height: 22)
         #expect(
-            !PopoverController.closesOnMouseDown(at: CGPoint(x: 1200, y: 1105), item: item),
+            !PopoverController.closesOnMouseDown(at: CGPoint(x: 1200, y: 1105), inOwnWindow: false, item: item),
             "a press held on the item must not close here and reopen on release")
-        #expect(PopoverController.closesOnMouseDown(at: CGPoint(x: 900, y: 1105), item: item), "empty menu bar")
-        #expect(PopoverController.closesOnMouseDown(at: CGPoint(x: 400, y: 300), item: item), "another app")
-        #expect(PopoverController.closesOnMouseDown(at: CGPoint(x: 1200, y: 1105), item: nil))
+        #expect(
+            PopoverController.closesOnMouseDown(at: CGPoint(x: 900, y: 1105), inOwnWindow: false, item: item),
+            "empty menu bar")
+        #expect(
+            PopoverController.closesOnMouseDown(at: CGPoint(x: 400, y: 300), inOwnWindow: false, item: item),
+            "another app")
+        #expect(PopoverController.closesOnMouseDown(at: CGPoint(x: 1200, y: 1105), inOwnWindow: false, item: nil))
+    }
+
+    @Test func aClickInThePopoverKeepsItOpen() {
+        // As macOS 27.3 delivered it: the location is inside the popover's window, not on screen.
+        #expect(
+            !PopoverController.closesOnMouseDown(
+                at: CGPoint(x: 183, y: 417), inOwnWindow: true, item: CGRect(x: 515, y: 1298, width: 101, height: 22)))
     }
 
     /// Waits for `condition` up to 3 s: the main actor can be busy with other tests' rendering.

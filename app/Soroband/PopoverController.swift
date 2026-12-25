@@ -129,7 +129,6 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         let window = popover.contentViewController?.view.window
         if request.activates { window?.makeKey() }
         if let window { timeUntilOnScreen(window, from: request.requested) }
-        // Clicks in this process's windows never reach a global monitor.
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -137,10 +136,11 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             // An event for another app's window has no window here, so its location is on screen,
             // as the item's frame is; `NSEvent.mouseLocation` would be wherever the pointer is now.
             let location = event.locationInWindow
+            let inOwnWindow = event.window != nil
             MainActor.assumeIsolated {
-                guard let self, Self.closesOnMouseDown(at: location, item: self.anchor?.frame) else {
-                    return
-                }
+                guard let self,
+                    Self.closesOnMouseDown(at: location, inOwnWindow: inOwnWindow, item: self.anchor?.frame)
+                else { return }
                 self.closePopover()
             }
         }
@@ -198,11 +198,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         return window.contentView!
     }
 
-    /// Whether a mouse-down outside this process closes the popover: anywhere but on the menu bar
-    /// item, whose click reaches the toggle on its mouse-up. AppKit itself closes the transient
-    /// popover on the item's mouse-down; `PopoverToggle` then ignores that click's toggle.
-    nonisolated static func closesOnMouseDown(at point: CGPoint, item: CGRect?) -> Bool {
-        !(item?.contains(point) ?? false)
+    /// Whether a mouse-down the global monitor saw closes the popover: anywhere but in this
+    /// process's windows, the popover among them, whose clicks macOS 27.3 can hand a global monitor
+    /// too, and on the menu bar item, whose click reaches the toggle on its mouse-up. AppKit itself
+    /// closes the transient popover on the item's mouse-down; `PopoverToggle` then ignores that
+    /// click's toggle.
+    nonisolated static func closesOnMouseDown(at point: CGPoint, inOwnWindow: Bool, item: CGRect?) -> Bool {
+        !inOwnWindow && !(item?.contains(point) ?? false)
     }
 
     /// Set as the close starts, not after its animation, which can end after the click's toggle.
